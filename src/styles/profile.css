@@ -227,3 +227,4 @@
 .profile-readme-edit { display: inline-flex; padding: 4px; border-radius: var(--radius); color: var(--fg-muted); }
 .profile-readme-edit:hover { color: var(--accent); background: var(--bg-hover); }
 .profile-readme .markdown-body { overflow-wrap: anywhere; }
+.profile-level { margin-left: 8px; position: relative; top: -2px; }

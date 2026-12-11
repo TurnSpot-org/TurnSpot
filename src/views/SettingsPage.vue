@@ -4,6 +4,7 @@ import AppIcon from '../components/AppIcon.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import ProfileForm from '../components/settings/ProfileForm.vue'
 import AccountForm from '../components/settings/AccountForm.vue'
+import LevelPanel from '../components/settings/LevelPanel.vue'
 import { useAccount } from '../composables/useAccount'
 import { loginHref, settingsHref, useRoute, userHref, type SettingsSection } from '../composables/useRoute'
 import { useI18n } from '../i18n'
@@ -26,6 +27,7 @@ watchEffect(() => {
 const sections = computed<{ id: SettingsSection; icon: IconName; label: string }[]>(() => [
   { id: 'profile', icon: 'user', label: t('setPublicProfile') },
   { id: 'account', icon: 'settings', label: t('setAccount') },
+  { id: 'level', icon: 'award', label: t('level') },
 ])
 const title = computed(() => sections.value.find((s) => s.id === props.section)!.label)
 
@@ -76,7 +78,8 @@ function showFlash(message: string) {
         <h2 v-else class="sr-only">{{ title }}</h2>
         <KeepAlive>
           <ProfileForm v-if="section === 'profile'" @flash="showFlash" />
-          <AccountForm v-else @flash="showFlash" />
+          <AccountForm v-else-if="section === 'account'" @flash="showFlash" />
+          <LevelPanel v-else />
         </KeepAlive>
       </div>
     </div>

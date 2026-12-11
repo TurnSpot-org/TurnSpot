@@ -7,6 +7,7 @@ import SidebarFilter from './components/SidebarFilter.vue'
 import DateRangeBar from './components/DateRangeBar.vue'
 import ProjectCard from './components/ProjectCard.vue'
 import SearchDialog from './components/SearchDialog.vue'
+import CookieNotice from './components/CookieNotice.vue'
 import { PROJECTS } from './data/projects'
 import { useAccount } from './composables/useAccount'
 import { ALL_TAG } from './data/tags'
@@ -27,6 +28,7 @@ const SettingsPage = defineAsyncComponent(() => import('./views/SettingsPage.vue
 const LoginPage   = defineAsyncComponent(() => import('./views/LoginPage.vue'))
 const SignupPage  = defineAsyncComponent(() => import('./views/SignupPage.vue'))
 const LegalPage   = defineAsyncComponent(() => import('./views/LegalPage.vue'))
+const AdminPage   = defineAsyncComponent(() => import('./views/AdminPage.vue'))
 
 const { t } = useI18n()
 const { route, query: routeQuery, path: routePath, navigate, replace } = useRoute()
@@ -76,7 +78,9 @@ const settings  = computed(() => (route.value.name === 'settings' ? route.value.
 const isLogin   = computed(() => route.value.name === 'login')
 const signupStep = computed(() => (route.value.name === 'signup' ? route.value.step : null))
 const legalDoc  = computed(() => (route.value.name === 'legal' ? route.value.doc : null))
-const { authorOf } = useAccount()
+const adminSection = computed(() => (route.value.name === 'admin' ? route.value.section : null))
+const { authorOf, trackPresence } = useAccount()
+trackPresence()
 
 // ---------- 一次性提示（注册完成等）：显示后从地址栏移除参数 ----------
 const NOTICES = { welcome: 'noticeWelcome', already_registered: 'noticeAlreadyRegistered' } as const
@@ -95,7 +99,7 @@ watch(
 // 页面切换时置顶；个人主页内切换标签不算换页
 const pageKey = computed(() => {
   const r = route.value
-  return r.name === 'project' ? `p:${r.id}` : r.name === 'new' ? `n:${r.kind}` : r.name === 'user' ? `u:${r.handle}` : r.name === 'settings' ? `s:${r.section}` : r.name === 'login' || r.name === 'signup' ? r.name : r.name === 'legal' ? `l:${r.doc}` : 'home'
+  return r.name === 'project' ? `p:${r.id}` : r.name === 'new' ? `n:${r.kind}` : r.name === 'user' ? `u:${r.handle}` : r.name === 'settings' ? `s:${r.section}` : r.name === 'login' || r.name === 'signup' ? r.name : r.name === 'legal' ? `l:${r.doc}` : r.name === 'admin' ? 'admin' : 'home'
 })
 let homeScrollY = 0
 let scrollTopOnHome = false
@@ -114,8 +118,8 @@ function goHomeTop() {
 }
 
 watch(
-  [articleId, newKind, () => profile.value?.handle, settings, isLogin, signupStep, legalDoc, () => t('brandSub')],
-  ([id, kind, handle, section, login, signup, legal]) => {
+  [articleId, newKind, () => profile.value?.handle, settings, isLogin, signupStep, legalDoc, adminSection, () => t('brandSub')],
+  ([id, kind, handle, section, login, signup, legal, adminSec]) => {
     const p = id ? PROJECTS.find((x) => x.id === id) : undefined
     const name = handle ? authorOf(handle).name : ''
     document.title = p
@@ -130,6 +134,8 @@ watch(
         ? `${t('signupTitle')} · TurnSpot`
       : legal
         ? `${t(legal === 'privacy' ? 'privacyPolicy' : 'termsOfService')} · TurnSpot`
+      : adminSec
+        ? `${t('adminConsole')} · TurnSpot`
       : kind
         ? `${kind === 'article' ? t('newArticle') : t('newProject')} · TurnSpot`
         : `TurnSpot · ${t('brandSub')}`
@@ -222,6 +228,10 @@ const year = new Date().getFullYear()
 
   <main v-else-if="isLogin">
     <LoginPage />
+  </main>
+
+  <main v-else-if="adminSection">
+    <AdminPage :section="adminSection" />
   </main>
 
   <main v-else-if="legalDoc">
@@ -317,4 +327,5 @@ const year = new Date().getFullYear()
   </footer>
 
   <SearchDialog ref="searchDialog" :projects="PROJECTS" @apply="applySearch" />
+  <CookieNotice />
 </template>

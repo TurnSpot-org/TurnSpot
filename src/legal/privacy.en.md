@@ -15,6 +15,8 @@ This policy explains what information TurnSpot ("we") collects when you use the 
 
 We also store the comments you like.
 
+**Experience records.** To calculate your level, we record per day whether you signed in, stayed for 5 minutes, read a post or commented, along with when you were first online that day. These records contain only the activity type and date, not which post you read. Your level is shown publicly on your profile.
+
 ## How IP addresses are used
 
 IP addresses are used only transiently while handling a request, to prevent abuse (rate limiting) and to infer the IP location of comments. They are not written to our database. Our CDN and hosting providers may process access logs under their own policies.
@@ -38,7 +40,7 @@ Your public profile (your email only if you choose to show it), your comments, a
 
 - You can view and edit your profile, change or remove your picture, and change your TurnSpot ID in Settings at any time.
 - You can delete comments you have posted.
-- You can delete your account in Settings → Account. We then immediately delete your profile, picture, interests, comments, likes and sessions, and clear this site's data from your current browser (theme and language preferences are kept).
+- You can delete your account in Settings → Account. We then immediately delete your profile, picture, interests, comments, likes, experience records and sessions, and clear this site's data from your current browser (theme and language preferences are kept).
 
 ## Changes
 

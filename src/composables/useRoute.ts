@@ -2,16 +2,17 @@ import { computed, ref } from 'vue'
 
 /**
  * 极简 hash 路由：`#/` 首页，`#/p/:id` 详情页，`#/new/project|article` 新建，`#/u/:handle[/tab]` 个人主页，
- * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册；`?` 之后为查询参数。
+ * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册，`#/admin[/users|comments]` 后台；`?` 之后为查询参数。
  * 无需引入路由库，且兼容 base: './' 的静态部署
  */
 export type NewKind = 'project' | 'article'
 /** followers / following 不是顶栏标签，由侧栏计数进入（同 GitHub） */
 export type ProfileTab = 'overview' | 'projects' | 'articles' | 'followers' | 'following'
-export type SettingsSection = 'profile' | 'account'
+export type SettingsSection = 'profile' | 'account' | 'level'
 export type SignupStep = 'form' | 'interests'
 /** 隐私政策 / 服务条款 */
 export type LegalDoc = 'privacy' | 'terms'
+export type AdminSection = 'overview' | 'users' | 'comments'
 export type Route =
   | { name: 'home' }
   | { name: 'project'; id: number }
@@ -21,6 +22,7 @@ export type Route =
   | { name: 'login' }
   | { name: 'signup'; step: SignupStep }
   | { name: 'legal'; doc: LegalDoc }
+  | { name: 'admin'; section: AdminSection }
 
 function parse(path: string): Route {
   // `#/submit` 为旧地址，保留兼容
@@ -30,9 +32,11 @@ function parse(path: string): Route {
   if (/^#\/login\/?$/.test(path)) return { name: 'login' }
   const lg = /^#\/(privacy|terms)\/?$/.exec(path)
   if (lg) return { name: 'legal', doc: lg[1] as LegalDoc }
+  const ad = /^#\/admin(?:\/(users|comments))?\/?$/.exec(path)
+  if (ad) return { name: 'admin', section: (ad[1] as AdminSection | undefined) ?? 'overview' }
   const su = /^#\/signup(?:\/(interests))?\/?$/.exec(path)
   if (su) return { name: 'signup', step: su[1] ? 'interests' : 'form' }
-  const st = /^#\/settings(?:\/(profile|account))?\/?$/.exec(path)
+  const st = /^#\/settings(?:\/(profile|account|level))?\/?$/.exec(path)
   if (st) return { name: 'settings', section: (st[1] as SettingsSection | undefined) ?? 'profile' }
   const u = /^#\/u\/([\w.-]+)(?:\/(projects|articles|followers|following))?\/?$/.exec(path)
   if (u) return { name: 'user', handle: u[1], tab: (u[2] as ProfileTab | undefined) ?? 'overview' }
@@ -63,6 +67,10 @@ export const settingsHref = (section: SettingsSection = 'profile') => `#/setting
 export const loginHref = (next?: string) => (next && next !== '#/' ? `#/login?next=${encodeURIComponent(next)}` : '#/login')
 export const SIGNUP_HREF = '#/signup'
 export const legalHref = (doc: LegalDoc) => `#/${doc}`
+export const adminHref = (section: AdminSection = 'overview', query?: Record<string, string>) => {
+  const q = new URLSearchParams(Object.entries(query ?? {}).filter(([, v]) => v)).toString()
+  return `#/admin${section === 'overview' ? '' : `/${section}`}${q ? `?${q}` : ''}`
+}
 
 /** 只接受站内 hash 地址，避免被构造成跳转到站外 */
 export const safeNext = (next: string | null | undefined) => (next && /^#\/[^#\s]*$/.test(next) && !next.startsWith('#//') ? next : '#/')

@@ -4,10 +4,11 @@ import AppIcon from '../components/AppIcon.vue'
 import ImportForm from '../components/submit/ImportForm.vue'
 import ArticleForm from '../components/submit/ArticleForm.vue'
 import CardPreview from '../components/submit/CardPreview.vue'
-import { HOME_HREF, MY_SUBMISSIONS_HREF, loginHref, newHref, useRoute, type NewKind } from '../composables/useRoute'
+import { HOME_HREF, MY_SUBMISSIONS_HREF, loginHref, newHref, settingsHref, useRoute, type NewKind } from '../composables/useRoute'
 import { useAccount } from '../composables/useAccount'
 import { useSubmissions } from '../composables/useSubmissions'
 import { useI18n } from '../i18n'
+import { LEVELS, SUBMIT_MIN_LEVEL } from '../../shared/rules'
 import { parseRepoUrl } from '../utils/github'
 import { readStorage, writeStorage } from '../utils/storage'
 import type { Project, Submission, SubmissionKind } from '../types'
@@ -19,7 +20,8 @@ const props = defineProps<{ kind: NewKind }>()
 
 const { t, formatRelative } = useI18n()
 const { submissions, remove } = useSubmissions()
-const { me, ready } = useAccount()
+const { me, ready, level, canSubmit } = useAccount()
+const xpNeeded = computed(() => LEVELS[SUBMIT_MIN_LEVEL].xp - (me.value?.xp ?? 0))
 const { replace, query } = useRoute()
 const showMine = computed(() => props.kind === 'project' && query.value.get('section') === 'mine')
 
@@ -84,8 +86,17 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
   <div v-if="me" class="submit-page">
     <h1 class="sr-only">{{ kind === 'article' ? t('newArticle') : t('newProject') }}</h1>
 
+    <section v-if="!canSubmit" class="flash flash-info submit-locked">
+      <AppIcon name="shield" />
+      <div class="grow">
+        <strong>{{ t('submitLocked', { n: SUBMIT_MIN_LEVEL }) }}</strong>
+        <p>{{ t('submitLockedSub', { lv: level, xp: xpNeeded }) }}</p>
+      </div>
+      <a :href="settingsHref('level')" class="btn">{{ t('viewLevel') }}</a>
+    </section>
+
     <!-- 提交完成 -->
-    <section v-if="done" ref="doneEl" class="submit-done" tabindex="-1" aria-live="polite">
+    <section v-else-if="done" ref="doneEl" class="submit-done" tabindex="-1" aria-live="polite">
       <div class="flash flash-success">
         <AppIcon name="check-circle" />
         <div>

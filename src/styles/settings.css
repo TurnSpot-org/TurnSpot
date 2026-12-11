@@ -136,3 +136,28 @@
 .dialog-list li + li { margin-top: 6px; }
 .dialog-flash { margin: 0; border-width: 0 0 1px; border-radius: 0; padding: 12px 16px; align-items: center; }
 .dialog-flash > .ic { margin-top: 0; }
+
+/* ---------- 等级 ---------- */
+.level-summary { padding: 16px; }
+.level-summary-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 16px; }
+.level-badge-lg { padding: 0 8px; line-height: 24px; font-size: 13px; }
+.level-progress { height: 8px; border-radius: 4px; background: var(--bg-active); overflow: hidden; }
+.level-progress span { display: block; height: 100%; border-radius: 4px; background: var(--success-emphasis); transition: width 0.4s var(--ease); }
+.level-summary p { margin: 8px 0 0; font-size: 12px; }
+.xp-tasks { list-style: none; margin: 8px 0; padding: 0; }
+.xp-tasks li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; }
+.xp-tasks li + li { border-top: 1px solid var(--border-muted); }
+.xp-tasks .grow { flex: 1; }
+.xp-task-icon { color: var(--fg-subtle); }
+.xp-tasks .is-done .xp-task-icon { color: var(--success); }
+.xp-tasks .is-done .grow { color: var(--fg-muted); }
+.xp-task-amount { font-size: 12px; color: var(--fg-muted); }
+.xp-tasks .is-done .xp-task-amount { color: var(--success); }
+.level-table { width: 100%; margin-top: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 13px; }
+.level-table th, .level-table td { padding: 8px 12px; text-align: left; vertical-align: middle; }
+.level-table th { font-size: 12px; font-weight: 600; color: var(--fg-muted); background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
+.level-table td { border-top: 1px solid var(--border-muted); }
+.level-table tbody tr:first-child td { border-top: 0; }
+.level-table tr.is-current td { background: var(--accent-subtle); }
+.level-table td:nth-child(2) { white-space: nowrap; }
+.level-xp { font-variant-numeric: tabular-nums; }

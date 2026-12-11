@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import ArticleToc from '../components/ArticleToc.vue'
@@ -10,6 +10,8 @@ import { getAuthor } from '../data/authors'
 import { loadArticle } from '../data/articles'
 import { HOME_HREF } from '../composables/useRoute'
 import { useStars } from '../composables/useStars'
+import { useAccount } from '../composables/useAccount'
+import { READ_MS } from '../../shared/rules'
 import { useI18n } from '../i18n'
 import { daysAgoStr } from '../utils/date'
 import { renderMarkdown, type TocItem } from '../utils/markdown'
@@ -26,6 +28,18 @@ const { t, formatCompact } = useI18n()
 const { isStarred, toggleStar } = useStars()
 
 const project = computed(() => PROJECTS.find((p) => p.id === props.id))
+
+// 停留超过 10 秒记为阅读
+const { earn } = useAccount()
+watch(
+  () => project.value?.id,
+  (id, _, onCleanup) => {
+    if (id === undefined) return
+    const timer = setTimeout(() => earn('read', id), READ_MS)
+    onCleanup(() => clearTimeout(timer))
+  },
+  { immediate: true },
+)
 const author = computed(() => (project.value ? getAuthor(project.value.owner) : null))
 const authorProjectCount = computed(() => PROJECTS.filter((p) => p.owner === project.value?.owner).length)
 

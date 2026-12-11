@@ -1,0 +1,72 @@
+/* =========================================================
+   后台（随 AdminPage 按需加载；布局复用 settings.css）
+   ========================================================= */
+.admin-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; flex-shrink: 0;
+  color: var(--fg-muted); background: var(--bg-subtle);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.admin-mark .ic { width: 24px; height: 24px; }
+
+.admin-denied { max-width: 480px; margin: 0 auto; padding: 96px 16px; text-align: center; }
+.admin-denied > .ic { width: 32px; height: 32px; margin: 0 auto 16px; color: var(--fg-muted); }
+.admin-denied h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.admin-denied p { margin: 8px 0 0; font-size: 14px; }
+
+/* 概览统计 */
+.stat-grid {
+  display: grid; gap: 16px; margin: 0;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.stat-tile {
+  min-height: 104px; padding: 16px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+.stat-tile dt { font-size: 14px; color: var(--fg-muted); }
+.stat-tile dd { margin: 0; }
+.stat-value { margin-top: 4px !important; font-size: 32px; font-weight: 600; line-height: 1.25; }
+.stat-value a { color: var(--fg); }
+.stat-value a:hover { color: var(--accent); text-decoration: none; }
+.stat-delta { margin-top: 4px !important; font-size: 12px; color: var(--fg-muted); }
+.stat-tile.is-loading, .admin-list.is-loading { background: var(--bg-subtle); animation: adminPulse 1.2s ease-in-out infinite; }
+.admin-list.is-loading { min-height: 240px; }
+@keyframes adminPulse { 50% { opacity: 0.55; } }
+
+/* 搜索栏与列表 */
+.admin-toolbar { display: flex; gap: 8px; margin-bottom: 16px; }
+.admin-toolbar .input { flex: 1; min-width: 0; max-width: 440px; }
+.admin-count { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; font-size: 14px; }
+.admin-count .filter-pill a { margin-left: 4px; color: var(--fg-muted); }
+.admin-load-error { align-items: center; padding: 12px 16px; }
+.admin-load-error .grow { flex: 1; }
+
+.admin-list { overflow: hidden; transition: opacity 0.15s; }
+.admin-list.is-stale { opacity: 0.6; }
+.admin-empty { padding: 32px 16px; text-align: center; font-size: 14px; }
+.admin-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; }
+.admin-row + .admin-row { border-top: 1px solid var(--border-muted); }
+.admin-row > .btn { flex-shrink: 0; }
+.admin-user { align-items: center; }
+.admin-user-main, .admin-comment-main { flex: 1; min-width: 0; }
+.admin-user-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
+.admin-user-name a { color: var(--fg); }
+.admin-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 12px; }
+.admin-meta > * { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.admin-meta a { color: var(--fg-muted); }
+.admin-meta a:hover { color: var(--accent); text-decoration: none; }
+.admin-comment-body { margin: 6px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.label-danger { color: var(--danger); border-color: var(--danger); }
+.admin-btn-danger { color: var(--danger); }
+.admin-btn-danger:hover:not(:disabled) { color: #fff; background: var(--danger); border-color: var(--danger); }
+
+.admin-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; font-size: 12px; }
+.admin-pager [aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.admin-pager a.btn:hover { text-decoration: none; }
+
+@media (max-width: 543px) {
+  .admin-row { flex-wrap: wrap; }
+  .admin-row > .btn { margin-left: 44px; }
+}

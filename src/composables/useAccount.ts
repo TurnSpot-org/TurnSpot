@@ -1,4 +1,5 @@
-import { computed, readonly, ref } from 'vue'
+import { computed, readonly, ref, watch } from 'vue'
+import { DWELL_MS, SUBMIT_MIN_LEVEL, levelOf, type XpKind } from '../../shared/rules'
 import { getAuthor } from '../data/authors'
 import { api } from '../utils/api'
 import type { Author } from '../types'
@@ -17,17 +18,22 @@ export interface Me {
   readme: string
   githubLogin: string
   interests: string[]
+  /** 服务端配置的管理员 */
+  admin: boolean
+  xp: number
   createdAt: number
 }
 
-export type PublicUser = Omit<Me, 'showEmail' | 'interests'>
+export type PublicUser = Omit<Me, 'showEmail' | 'interests' | 'admin'>
 
 export type ProfilePatch = Partial<Pick<Me, 'name' | 'bio' | 'email' | 'showEmail' | 'website' | 'socials' | 'location' | 'readme'>>
+
+export type XpStatus = { xp: number; today: XpKind[] }
 
 export type HandleStatus = { available: true } | { available: false; reason: 'empty' | 'length' | 'format' | 'reserved' | 'taken' }
 
 /** 注销时保留的设备偏好 */
-const DEVICE_KEYS = new Set(['ts:theme', 'ts:lang'])
+const DEVICE_KEYS = new Set(['ts:theme', 'ts:lang', 'ts:cookie-notice'])
 
 const me = ref<Me | null>(null)
 /** 已向服务端确认过登录状态 */
@@ -108,7 +114,69 @@ async function deleteAccount(handle: string, phrase: string) {
 async function logout() {
   await api('POST', '/api/auth/logout').catch(() => {})
   me.value = null
+  xpToday.value = []
 }
+
+// ---------- 经验 ----------
+const xpToday = ref<XpKind[]>([])
+
+function applyXp(s: XpStatus) {
+  if (me.value) me.value = { ...me.value, xp: s.xp }
+  xpToday.value = s.today
+}
+const xpCall = (method: 'GET' | 'POST', path: string, json?: unknown) =>
+  api<XpStatus>(method, path, json === undefined ? undefined : { json }).then(applyXp, () => {})
+
+const loadXp = () => xpCall('GET', '/api/me/xp')
+
+/** 当天已获得某类经验时不再上报 */
+function earn(kind: 'read' | 'comment', projectId: number) {
+  if (!me.value || xpToday.value.includes(kind)) return
+  void (kind === 'read' ? xpCall('POST', '/api/me/xp/read', { projectId }) : loadXp())
+}
+
+/** 页面可见时累计停留时间：开始时上报一次，满 5 分钟后再上报，由服务端核对间隔 */
+let tracking = false
+function trackPresence() {
+  if (tracking) return
+  tracking = true
+  const NEED = DWELL_MS + 2000
+  let started = false
+  let acc = 0
+  let since = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const pause = () => {
+    clearTimeout(timer)
+    if (since) acc += Date.now() - since
+    since = 0
+  }
+  const resume = () => {
+    pause()
+    if (!me.value || document.hidden || xpToday.value.includes('dwell') || acc >= NEED) return
+    if (!started) {
+      started = true
+      void xpCall('POST', '/api/me/xp/presence')
+    }
+    since = Date.now()
+    timer = setTimeout(() => {
+      pause()
+      void xpCall('POST', '/api/me/xp/presence')
+    }, NEED - acc)
+  }
+  document.addEventListener('visibilitychange', resume)
+  watch(
+    () => me.value?.handle,
+    (handle) => {
+      pause()
+      started = false
+      acc = 0
+      if (handle) void loadXp().then(resume)
+    },
+    { immediate: true },
+  )
+}
+
+const level = computed(() => levelOf(me.value?.xp ?? 0))
 
 const self = computed(() => (me.value ? toAuthor(me.value) : null))
 
@@ -121,6 +189,12 @@ export function useAccount() {
     /** 当前用户返回真实资料，其余为演示作者 */
     authorOf: (handle: string) => (self.value && handle === self.value.handle ? self.value : getAuthor(handle)),
     refresh,
+    level,
+    xpToday: readonly(xpToday),
+    canSubmit: computed(() => !!me.value && (me.value.admin || level.value >= SUBMIT_MIN_LEVEL)),
+    loadXp,
+    earn,
+    trackPresence,
     saveProfile,
     uploadAvatar,
     removeAvatar,

@@ -15,7 +15,7 @@ const props = defineProps<{ projectId: number }>()
 const emit = defineEmits<{ count: [n: number] }>()
 
 const { t, lang, formatRelative } = useI18n()
-const { id: me, self } = useAccount()
+const { id: me, self, earn } = useAccount()
 const { path, navigate } = useRoute()
 
 /** 回复默认只显示前几条，其余折叠 */
@@ -72,6 +72,7 @@ async function post(body: string) {
   try {
     const { comment } = await api<{ comment: CommentItem }>('POST', `/api/projects/${props.projectId}/comments`, { json: { body } })
     items.value = [...items.value, comment]
+    earn('comment', props.projectId)
     composer.value?.clear()
   } catch (e) {
     postError.value = apiMessage(e, t)
@@ -102,6 +103,7 @@ async function sendReply(body: string) {
   try {
     const { comment } = await api<{ comment: CommentItem }>('POST', `/api/projects/${props.projectId}/comments`, { json: { body, replyTo: target.id } })
     items.value = [...items.value, comment]
+    earn('comment', props.projectId)
     replyTarget.value = null
     await nextTick()
     document.getElementById(`comment-${comment.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })

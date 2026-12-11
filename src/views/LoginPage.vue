@@ -13,7 +13,7 @@ const { me, ready } = useAccount()
 const next = computed(() => safeNext(query.value.get('next')))
 const error = computed(() => {
   const code = query.value.get('error')
-  return code && ['oauth_denied', 'oauth_failed', 'oauth_state'].includes(code) ? t(`err_${code}` as MessageKey) : ''
+  return code && ['oauth_denied', 'oauth_failed', 'oauth_state', 'account_banned'].includes(code) ? t(`err_${code}` as MessageKey) : ''
 })
 const authorizeUrl = computed(() => `/api/auth/github?intent=login&next=${encodeURIComponent('/' + next.value)}`)
 

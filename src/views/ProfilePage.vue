@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import LevelBadge from '../components/LevelBadge.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { PROJECTS } from '../data/projects'
 import { followersOf, hasAuthor } from '../data/authors'
@@ -38,6 +39,8 @@ if (!isSelf.value && !hasAuthor(props.handle)) {
     .catch(() => {})
     .finally(() => (loading.value = false))
 }
+/** 演示作者没有等级 */
+const xp = computed(() => (isSelf.value ? (account.value?.xp ?? null) : (remote.value?.xp ?? null)))
 const author = computed(() => (remote.value && !isSelf.value ? toAuthor(remote.value) : authorOf(props.handle)))
 
 const byNewest = (a: Project, b: Project) => a.daysAgo - b.daysAgo
@@ -121,8 +124,12 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
         <div class="profile-card">
           <UserAvatar :handle="handle" :size="296" class="profile-avatar" />
           <h1 class="profile-names">
-            <span v-if="author.name !== handle" class="profile-name">{{ author.name }}</span>
-            <span class="profile-handle">{{ handle }}</span>
+            <span v-if="author.name !== handle" class="profile-name">
+              {{ author.name }}<LevelBadge v-if="xp !== null" :xp="xp" class="profile-level" />
+            </span>
+            <span class="profile-handle">
+              {{ handle }}<LevelBadge v-if="xp !== null && author.name === handle" :xp="xp" class="profile-level" />
+            </span>
           </h1>
         </div>
 

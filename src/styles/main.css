@@ -876,3 +876,45 @@ mark { color: inherit; background: rgba(212, 167, 44, 0.4); border-radius: 2px; 
   /* 小屏：收件箱面板改为贴边，避免超出视口 */
   .inbox-panel { position: fixed; top: 60px; left: 12px; right: 12px; width: auto; }
 }
+
+/* ---------- Cookie 告知 ---------- */
+.cookie-notice {
+  position: fixed; left: 50%; bottom: 16px; z-index: 90;
+  transform: translateX(-50%);
+  width: calc(100% - 32px); max-width: 680px;
+  display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap;
+  padding: 12px 18px;
+  font-size: 13px; color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+.cookie-notice .cookie-ic { flex-shrink: 0; color: var(--fg-muted); }
+.cookie-notice p { flex: 1; min-width: 200px; margin: 0; line-height: 1.5; }
+.cookie-notice .btn { flex-shrink: 0; }
+.cookie-notice-enter-active, .cookie-notice-leave-active { transition: opacity 0.25s var(--ease), transform 0.25s var(--ease); }
+.cookie-notice-enter-from, .cookie-notice-leave-to { opacity: 0; transform: translateX(-50%) translateY(12px); }
+
+/* ---------- 等级徽章 ---------- */
+.level-badge {
+  display: inline-flex; align-items: center; flex-shrink: 0;
+  padding: 0 6px; line-height: 18px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--fg-muted);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  vertical-align: middle;
+}
+.level-1, .level-2 { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-subtle); }
+.level-3, .level-4 { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); }
+.level-5 { color: var(--attention); border-color: color-mix(in srgb, var(--attention-emphasis) 55%, transparent); background: color-mix(in srgb, var(--attention-emphasis) 12%, transparent); }
+.flash-info {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent-emphasis) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent-emphasis) 40%, transparent);
+}
+.flash-info > .ic { color: var(--accent); }
+.submit-locked { align-items: center; max-width: 640px; margin: 24px auto 0; }
+.submit-locked > .ic { margin-top: 0; }
+.submit-locked .grow { flex: 1; min-width: 0; }
+@media (max-width: 539px) { .submit-locked { flex-wrap: wrap; } }

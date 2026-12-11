@@ -44,7 +44,34 @@ export function checkHandleFormat(value: string): HandleProblem | null {
   return null
 }
 
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** 各等级所需累计经验与同一仓库的投稿冷却月数；LV0 不能投稿 */
+export const LEVELS = [
+  { xp: 0, cooldownMonths: null },
+  { xp: 15, cooldownMonths: 12 },
+  { xp: 300, cooldownMonths: 9 },
+  { xp: 900, cooldownMonths: 6 },
+  { xp: 1350, cooldownMonths: 3 },
+  { xp: 1800, cooldownMonths: 2 },
+] as const
+export const SUBMIT_MIN_LEVEL = 1
+
+/** 每类行为每天最多计一次 */
+export const XP_REWARDS = { login: 1, dwell: 2, read: 1, comment: 1, project: 3, article: 3 } as const
+export type XpKind = keyof typeof XP_REWARDS
+export const XP_DAILY_KINDS: readonly XpKind[] = ['login', 'dwell', 'read', 'comment']
+export const DWELL_MS = 5 * 60_000
+export const READ_MS = 10_000
+
+export function levelOf(xp: number): number {
+  let lv = 0
+  while (lv + 1 < LEVELS.length && xp >= LEVELS[lv + 1].xp) lv++
+  return lv
+}
+
+/** 经验按北京时间（UTC+8）的自然日计算 */
+export const xpDay = (t: number) => new Date(t + 8 * 3600_000).toISOString().slice(0, 10)
+
+export const EMAIL_RE =/^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** 服务端返回的错误码 */
 export type ApiErrorCode =
