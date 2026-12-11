@@ -8,7 +8,7 @@ import type { InboxItem } from '../../types'
 
 /** GitHub 同款 Inbox 按钮：有未读时右上角显示蓝点 */
 const { t, formatRelative } = useI18n()
-const { items, unread, markRead, markAllRead } = useInbox()
+const { items, unread, markRead, markAllRead, remove } = useInbox()
 const root = ref<HTMLElement | null>(null)
 const menu = useDropdown(root)
 
@@ -41,7 +41,7 @@ function open(n: InboxItem) {
           <button v-if="unread" type="button" class="link-btn" @click="markAllRead">{{ t('inboxMarkAll') }}</button>
         </div>
         <ul v-if="items.length" class="inbox-list">
-          <li v-for="n in items" :key="n.id">
+          <li v-for="n in items" :key="n.id" class="inbox-row">
             <a :href="n.href" class="inbox-item" :class="{ 'is-unread': !n.read }" @click="open(n)">
               <AppIcon :name="n.submissionKind === 'post' ? 'file-text' : 'repo'" size="sm" class="inbox-icon" />
               <span class="inbox-main">
@@ -54,6 +54,9 @@ function open(n: InboxItem) {
               </span>
               <span v-if="!n.read" class="inbox-dot" :aria-label="t('inboxUnreadOne')" />
             </a>
+            <button type="button" class="inbox-delete" :aria-label="t('inboxDelete', { title: n.title })" :title="t('inboxDelete', { title: n.title })" @click="remove(n.id)">
+              <AppIcon name="x" size="sm" />
+            </button>
           </li>
         </ul>
         <div v-else class="inbox-empty">

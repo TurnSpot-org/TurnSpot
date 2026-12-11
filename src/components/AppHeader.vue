@@ -7,7 +7,7 @@ import { useTheme } from '../composables/useTheme'
 import { useDropdown } from '../composables/useDropdown'
 import CreateMenu from './header/CreateMenu.vue'
 import InboxMenu from './header/InboxMenu.vue'
-import { HOME_HREF, SIGNUP_HREF, loginHref, settingsHref, useRoute, userHref } from '../composables/useRoute'
+import { HOME_HREF, MY_SUBMISSIONS_HREF, SIGNUP_HREF, loginHref, settingsHref, useRoute, userHref } from '../composables/useRoute'
 import { useAccount } from '../composables/useAccount'
 import type { IconName, Lang, ThemeMode } from '../types'
 
@@ -23,6 +23,13 @@ const loginLink = computed(() => {
   const name = route.value.name
   return loginHref(name === 'login' || name === 'signup' ? undefined : location.hash)
 })
+
+function goToMySubmissions(event: MouseEvent) {
+  userMenu.close()
+  if (location.hash !== MY_SUBMISSIONS_HREF) return
+  event.preventDefault()
+  document.getElementById('my-submissions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 async function signOut() {
   userMenu.close()
@@ -151,6 +158,7 @@ function toggleUser() {
               </div>
               <a :href="userHref(me)" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="user" size="sm" class="muted" />{{ t('profile') }}</a>
               <a :href="userHref(me, 'projects')" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="repo" size="sm" class="muted" />{{ t('myProjects') }}</a>
+              <a :href="MY_SUBMISSIONS_HREF" role="menuitem" class="dropdown-item" @click="goToMySubmissions"><AppIcon name="inbox" size="sm" class="muted" />{{ t('subMine') }}</a>
               <a :href="settingsHref()" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="settings" size="sm" class="muted" />{{ t('settings') }}</a>
               <div class="dropdown-divider" />
               <button type="button" role="menuitem" class="dropdown-item danger" @click="signOut"><AppIcon name="log-out" size="sm" />{{ t('logout') }}</button>

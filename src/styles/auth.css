@@ -107,3 +107,7 @@
   border-top: 1px solid var(--border-muted);
 }
 .interest-actions > .note { margin-right: auto; }
+
+/* 同意条款：文字可换行，复选框与首行对齐 */
+.auth-agree .check-row { align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.auth-agree .check-row input { margin-top: 3px; flex-shrink: 0; }

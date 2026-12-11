@@ -14,7 +14,8 @@ import { useI18n } from './i18n'
 import { useTagPrefs } from './composables/useTagPrefs'
 import { daysAgoStr } from './utils/date'
 import { filterByQuery } from './utils/search'
-import { HOME_HREF, useRoute } from './composables/useRoute'
+import { HOME_HREF, legalHref, useRoute } from './composables/useRoute'
+import { CONTACT_URL, REPO_URL } from './site'
 import { useStars } from './composables/useStars'
 import type { Project, RankKey } from './types'
 
@@ -25,6 +26,7 @@ const ProfilePage = defineAsyncComponent(() => import('./views/ProfilePage.vue')
 const SettingsPage = defineAsyncComponent(() => import('./views/SettingsPage.vue'))
 const LoginPage   = defineAsyncComponent(() => import('./views/LoginPage.vue'))
 const SignupPage  = defineAsyncComponent(() => import('./views/SignupPage.vue'))
+const LegalPage   = defineAsyncComponent(() => import('./views/LegalPage.vue'))
 
 const { t } = useI18n()
 const { route, query: routeQuery, path: routePath, navigate, replace } = useRoute()
@@ -73,6 +75,7 @@ const profile   = computed(() => (route.value.name === 'user' ? route.value : nu
 const settings  = computed(() => (route.value.name === 'settings' ? route.value.section : null))
 const isLogin   = computed(() => route.value.name === 'login')
 const signupStep = computed(() => (route.value.name === 'signup' ? route.value.step : null))
+const legalDoc  = computed(() => (route.value.name === 'legal' ? route.value.doc : null))
 const { authorOf } = useAccount()
 
 // ---------- 一次性提示（注册完成等）：显示后从地址栏移除参数 ----------
@@ -92,7 +95,7 @@ watch(
 // 页面切换时置顶；个人主页内切换标签不算换页
 const pageKey = computed(() => {
   const r = route.value
-  return r.name === 'project' ? `p:${r.id}` : r.name === 'new' ? `n:${r.kind}` : r.name === 'user' ? `u:${r.handle}` : r.name === 'settings' ? `s:${r.section}` : r.name === 'login' || r.name === 'signup' ? r.name : 'home'
+  return r.name === 'project' ? `p:${r.id}` : r.name === 'new' ? `n:${r.kind}` : r.name === 'user' ? `u:${r.handle}` : r.name === 'settings' ? `s:${r.section}` : r.name === 'login' || r.name === 'signup' ? r.name : r.name === 'legal' ? `l:${r.doc}` : 'home'
 })
 let homeScrollY = 0
 let scrollTopOnHome = false
@@ -111,8 +114,8 @@ function goHomeTop() {
 }
 
 watch(
-  [articleId, newKind, () => profile.value?.handle, settings, isLogin, signupStep, () => t('brandSub')],
-  ([id, kind, handle, section, login, signup]) => {
+  [articleId, newKind, () => profile.value?.handle, settings, isLogin, signupStep, legalDoc, () => t('brandSub')],
+  ([id, kind, handle, section, login, signup, legal]) => {
     const p = id ? PROJECTS.find((x) => x.id === id) : undefined
     const name = handle ? authorOf(handle).name : ''
     document.title = p
@@ -125,6 +128,8 @@ watch(
         ? `${t('signInTitle')} · TurnSpot`
       : signup
         ? `${t('signupTitle')} · TurnSpot`
+      : legal
+        ? `${t(legal === 'privacy' ? 'privacyPolicy' : 'termsOfService')} · TurnSpot`
       : kind
         ? `${kind === 'article' ? t('newArticle') : t('newProject')} · TurnSpot`
         : `TurnSpot · ${t('brandSub')}`
@@ -219,6 +224,10 @@ const year = new Date().getFullYear()
     <LoginPage />
   </main>
 
+  <main v-else-if="legalDoc">
+    <LegalPage :doc="legalDoc" />
+  </main>
+
   <main v-else-if="signupStep">
     <SignupPage :key="signupStep" :step="signupStep" />
   </main>
@@ -293,8 +302,18 @@ const year = new Date().getFullYear()
   </main>
 
   <footer class="site-footer" :class="{ 'is-wide': !isHome }">
-    <span>© {{ year }} TurnSpot · {{ t('brandSub') }}</span>
-    <span class="mono muted">Fair Discovery Protocol</span>
+    <span class="footer-meta">
+      <span>© {{ year }} TurnSpot · {{ t('brandSub') }}</span>
+      <span class="mono">Fair Discovery Protocol</span>
+    </span>
+    <nav :aria-label="t('footerNav')">
+      <ul class="footer-links">
+        <li><a :href="legalHref('privacy')">{{ t('privacyPolicy') }}</a></li>
+        <li><a :href="legalHref('terms')">{{ t('termsOfService') }}</a></li>
+        <li><a :href="CONTACT_URL" target="_blank" rel="noopener noreferrer">{{ t('contact') }}</a></li>
+        <li><a :href="REPO_URL" target="_blank" rel="noopener noreferrer"><AppIcon name="brand-github" size="sm" />GitHub</a></li>
+      </ul>
+    </nav>
   </footer>
 
   <SearchDialog ref="searchDialog" :projects="PROJECTS" @apply="applySearch" />

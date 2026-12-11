@@ -2,10 +2,11 @@
 import { computed } from 'vue'
 import { useAccount } from '../composables/useAccount'
 
-const props = withDefaults(defineProps<{ handle: string; size?: number }>(), { size: 32 })
+/** `src`：已知头像地址时直接传入（如接口返回的评论作者）；未传则按 handle 查找 */
+const props = withDefaults(defineProps<{ handle: string; size?: number; src?: string | null }>(), { size: 32, src: undefined })
 
 const { authorOf } = useAccount()
-const src = computed(() => authorOf(props.handle).avatarUrl || '')
+const url = computed(() => (props.src !== undefined ? props.src : authorOf(props.handle).avatarUrl) || '')
 
 /** 无头像图片时，按用户名生成稳定的首字母 + 色相 */
 const hue = computed(() => [...props.handle].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
@@ -14,9 +15,9 @@ const initials = computed(() => props.handle.replace(/[^a-z0-9]/gi, '').slice(0,
 
 <template>
   <img
-    v-if="src"
+    v-if="url"
     class="u-avatar u-avatar-img"
-    :src="src"
+    :src="url"
     alt=""
     :style="{ width: `${size}px`, height: `${size}px` }"
     aria-hidden="true"

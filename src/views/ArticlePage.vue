@@ -9,7 +9,6 @@ import { PROJECTS } from '../data/projects'
 import { getAuthor } from '../data/authors'
 import { loadArticle } from '../data/articles'
 import { HOME_HREF } from '../composables/useRoute'
-import { useAccount } from '../composables/useAccount'
 import { useStars } from '../composables/useStars'
 import { useI18n } from '../i18n'
 import { daysAgoStr } from '../utils/date'
@@ -23,7 +22,6 @@ const CommentSection = defineAsyncComponent(() => import('../components/CommentS
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ pickTag: [tag: string]; search: [query: string] }>()
 
-const { id: CURRENT_USER } = useAccount()
 const { t, formatCompact } = useI18n()
 const { isStarred, toggleStar } = useStars()
 
@@ -259,7 +257,7 @@ onBeforeUnmount(() => {
           <AppIcon name="message" />{{ t('comments') }}
           <span v-if="commentCount !== null" class="count-badge mono">{{ commentCount }}</span>
         </h2>
-        <CommentSection v-if="showComments" :project-id="project.id" :current-user="CURRENT_USER" @count="commentCount = $event" />
+        <CommentSection v-if="showComments" :project-id="project.id" @count="commentCount = $event" />
         <div v-else class="md-skeleton"><span style="width: 60%" /><span style="width: 85%" /></div>
       </section>
     </div>

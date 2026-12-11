@@ -4,7 +4,7 @@ import AppIcon from '../components/AppIcon.vue'
 import TagIcon from '../components/TagIcon.vue'
 import { useAccount } from '../composables/useAccount'
 import { applyInterests } from '../composables/useTagPrefs'
-import { HOME_HREF, loginHref, useRoute, type SignupStep } from '../composables/useRoute'
+import { HOME_HREF, legalHref, loginHref, useRoute, type SignupStep } from '../composables/useRoute'
 import { DEFAULT_TAGS, TAG_GROUPS } from '../data/tags'
 import { useI18n, type MessageKey } from '../i18n'
 import { api } from '../utils/api'
@@ -25,6 +25,9 @@ const touched = reactive(new Set<'name' | 'handle'>())
 const submitted = ref(false)
 const busy = ref(false)
 const formError = ref('')
+/** 同意服务条款与隐私政策（服务端同样校验并记录） */
+const agreed = ref(false)
+const showAgree = computed(() => submitted.value && !agreed.value)
 
 const callbackError = computed(() => {
   const code = query.value.get('error')
@@ -85,10 +88,10 @@ const showHandle = computed(() => (submitted.value || touched.has('handle') || !
 async function submit() {
   submitted.value = true
   formError.value = ''
-  if (nameError.value || handleError.value || handleCheck.value.state === 'checking') return
+  if (nameError.value || handleError.value || !agreed.value || handleCheck.value.state === 'checking') return
   busy.value = true
   try {
-    const { next } = await api<{ next: string }>('POST', '/api/signup/start', { json: { name: f.name.trim(), handle: f.handle.trim() } })
+    const { next } = await api<{ next: string }>('POST', '/api/signup/start', { json: { name: f.name.trim(), handle: f.handle.trim(), agree: agreed.value } })
     if (next.startsWith('/api/')) {
       window.location.href = next
       return
@@ -206,6 +209,17 @@ const stepText = computed(() =>
             <p v-else-if="handleCheck.state === 'ok'" class="note text-success"><AppIcon name="check" size="sm" />{{ handleCheck.message }}</p>
             <p v-else-if="handleCheck.state === 'checking'" class="note auth-checking"><AppIcon name="loader" size="sm" class="spin" />{{ handleCheck.message }}</p>
           </div>
+        </div>
+
+        <!-- 条款在新标签页打开，避免离开时丢失已填写的内容 -->
+        <div class="form-group auth-agree" :class="{ 'has-error': showAgree }">
+          <label class="check-row">
+            <input v-model="agreed" type="checkbox" required :aria-invalid="showAgree" aria-describedby="su-agree-error" />
+            <span>
+              {{ t('agreePrefix') }}<a :href="legalHref('terms')" target="_blank" rel="noopener">{{ t('termsOfService') }}</a>{{ t('agreeAnd') }}<a :href="legalHref('privacy')" target="_blank" rel="noopener">{{ t('privacyPolicy') }}</a>{{ t('agreeSuffix') }}
+            </span>
+          </label>
+          <p v-if="showAgree" id="su-agree-error" class="field-error auth-field-error" role="alert"><AppIcon name="alert" size="sm" />{{ t('errAgreeRequired') }}</p>
         </div>
 
         <p v-if="formError" class="field-error auth-field-error auth-form-error" role="alert"><AppIcon name="alert" size="sm" />{{ formError }}</p>

@@ -44,5 +44,9 @@ export function useInbox() {
       items.value = items.value.map((n) => ({ ...n, read: true }))
       save()
     },
+    remove(id: string) {
+      items.value = items.value.filter((n) => n.id !== id)
+      save()
+    },
   }
 }

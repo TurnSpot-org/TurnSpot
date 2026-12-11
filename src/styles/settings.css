@@ -55,9 +55,6 @@
 .settings-form .md-preview { min-height: 216px; }
 .settings-form .note.title-count { font-size: 11px; }
 
-.check-row { display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 14px; cursor: pointer; }
-.check-row input { margin: 0; width: 14px; height: 14px; accent-color: var(--accent-emphasis); cursor: pointer; }
-.check-row:has(input:disabled) { color: var(--fg-muted); cursor: not-allowed; }
 
 .social-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .social-fields legend { margin-bottom: 6px; }

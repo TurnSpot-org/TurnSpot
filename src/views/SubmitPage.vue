@@ -4,7 +4,7 @@ import AppIcon from '../components/AppIcon.vue'
 import ImportForm from '../components/submit/ImportForm.vue'
 import ArticleForm from '../components/submit/ArticleForm.vue'
 import CardPreview from '../components/submit/CardPreview.vue'
-import { HOME_HREF, loginHref, newHref, useRoute, type NewKind } from '../composables/useRoute'
+import { HOME_HREF, MY_SUBMISSIONS_HREF, loginHref, newHref, useRoute, type NewKind } from '../composables/useRoute'
 import { useAccount } from '../composables/useAccount'
 import { useSubmissions } from '../composables/useSubmissions'
 import { useI18n } from '../i18n'
@@ -20,16 +20,17 @@ const props = defineProps<{ kind: NewKind }>()
 const { t, formatRelative } = useI18n()
 const { submissions, remove } = useSubmissions()
 const { me, ready } = useAccount()
-const { replace } = useRoute()
+const { replace, query } = useRoute()
+const showMine = computed(() => props.kind === 'project' && query.value.get('section') === 'mine')
 
 // 投稿需要登录
 watchEffect(() => {
-  if (ready.value && !me.value) replace(loginHref(newHref(props.kind)))
+  if (ready.value && !me.value) replace(loginHref(showMine.value ? MY_SUBMISSIONS_HREF : newHref(props.kind)))
 })
 
 // 各页只列出对应类型的投稿
 const mine = computed(() =>
-  submissions.value.filter((s) => (props.kind === 'article' ? s.kind === 'post' : s.kind !== 'post')),
+  showMine.value ? submissions.value : submissions.value.filter((s) => (props.kind === 'article' ? s.kind === 'post' : s.kind !== 'post')),
 )
 
 const mode = ref<SubmissionKind>(readStorage<SubmissionKind>('ts:submit-mode', 'repo') === 'article' ? 'article' : 'repo')
@@ -39,6 +40,15 @@ watch(mode, (m) => writeStorage('ts:submit-mode', m))
 const done = ref<{ submission: Submission; preview: Project } | null>(null)
 const mineEl = ref<HTMLElement | null>(null)
 const doneEl = ref<HTMLElement | null>(null)
+
+// 从头像菜单或直接打开链接时，等异步页面与登录状态就绪后再定位。
+watch([showMine, mineEl], async ([shouldScroll, target]) => {
+  if (!shouldScroll || !target) return
+  await nextTick()
+  requestAnimationFrame(() => {
+    if (mineEl.value === target && showMine.value) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}, { flush: 'post', immediate: true })
 
 function onSubmitted(submission: Submission, preview: Project) {
   done.value = { submission, preview }
@@ -110,11 +120,11 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
     </template>
 
     <!-- 我的投稿 -->
-    <section v-if="mine.length" ref="mineEl" class="my-submissions" aria-labelledby="my-sub-title">
+    <section v-if="mine.length || showMine" id="my-submissions" ref="mineEl" class="my-submissions" aria-labelledby="my-sub-title">
       <h2 id="my-sub-title" class="my-submissions-title">
         {{ t('subMine') }} <span class="count-pill mono">{{ mine.length }}</span>
       </h2>
-      <TransitionGroup tag="ul" name="list" class="box sub-list">
+      <TransitionGroup v-if="mine.length" tag="ul" name="list" class="box sub-list">
         <li v-for="s in mine" :key="s.id" class="sub-row">
           <AppIcon :name="s.kind === 'post' ? 'file-text' : 'repo'" class="muted sub-row-icon" />
           <div class="sub-row-main">
@@ -132,6 +142,7 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
           <button type="button" class="btn btn-sm btn-danger-outline" @click="withdraw(s)">{{ t('subWithdraw') }}</button>
         </li>
       </TransitionGroup>
+      <p v-else class="my-submissions-empty">{{ t('subMineEmpty') }}</p>
     </section>
   </div>
 </template>

@@ -10,6 +10,8 @@ export type NewKind = 'project' | 'article'
 export type ProfileTab = 'overview' | 'projects' | 'articles' | 'followers' | 'following'
 export type SettingsSection = 'profile' | 'account'
 export type SignupStep = 'form' | 'interests'
+/** 隐私政策 / 服务条款 */
+export type LegalDoc = 'privacy' | 'terms'
 export type Route =
   | { name: 'home' }
   | { name: 'project'; id: number }
@@ -18,6 +20,7 @@ export type Route =
   | { name: 'settings'; section: SettingsSection }
   | { name: 'login' }
   | { name: 'signup'; step: SignupStep }
+  | { name: 'legal'; doc: LegalDoc }
 
 function parse(path: string): Route {
   // `#/submit` 为旧地址，保留兼容
@@ -25,6 +28,8 @@ function parse(path: string): Route {
   const n = /^#\/new\/(project|article)\/?$/.exec(path)
   if (n) return { name: 'new', kind: n[1] as NewKind }
   if (/^#\/login\/?$/.test(path)) return { name: 'login' }
+  const lg = /^#\/(privacy|terms)\/?$/.exec(path)
+  if (lg) return { name: 'legal', doc: lg[1] as LegalDoc }
   const su = /^#\/signup(?:\/(interests))?\/?$/.exec(path)
   if (su) return { name: 'signup', step: su[1] ? 'interests' : 'form' }
   const st = /^#\/settings(?:\/(profile|account))?\/?$/.exec(path)
@@ -50,12 +55,14 @@ const query = computed(() => new URLSearchParams(split.value.query))
 export const projectHref = (id: number) => `#/p/${id}`
 export const HOME_HREF = '#/'
 export const newHref = (kind: NewKind) => `#/new/${kind}`
+export const MY_SUBMISSIONS_HREF = '#/new/project?section=mine'
 export const userHref = (handle: string, tab: ProfileTab = 'overview') =>
   tab === 'overview' ? `#/u/${handle}` : `#/u/${handle}/${tab}`
 export const settingsHref = (section: SettingsSection = 'profile') => `#/settings/${section}`
 /** 登录后跳回 `next`（站内 hash 地址） */
 export const loginHref = (next?: string) => (next && next !== '#/' ? `#/login?next=${encodeURIComponent(next)}` : '#/login')
 export const SIGNUP_HREF = '#/signup'
+export const legalHref = (doc: LegalDoc) => `#/${doc}`
 
 /** 只接受站内 hash 地址，避免被构造成跳转到站外 */
 export const safeNext = (next: string | null | undefined) => (next && /^#\/[^#\s]*$/.test(next) && !next.startsWith('#//') ? next : '#/')

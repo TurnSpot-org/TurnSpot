@@ -10,11 +10,15 @@ export const LIMITS = {
   email: 254,
   url: 255,
   readme: 10_000,
+  comment: 1000,
 } as const
 
 export const MAX_SOCIALS = 4
 export const MAX_INTERESTS = 10
 export const DELETE_PHRASE = 'delete my account'
+
+/** 现行服务条款与隐私政策的版本（生效日期）；注册时记录用户同意的版本 */
+export const TERMS_VERSION = '2026-12-10'
 
 /** 与站点路由、系统功能或演示作者冲突的 ID */
 const RESERVED = [

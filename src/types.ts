@@ -1,3 +1,5 @@
+import type { Device } from '../shared/geo'
+
 export type Lang = 'zh' | 'en' | 'ja'
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type RankKey = 'week' | 'month' | 'year' | 'total'
@@ -17,6 +19,7 @@ export type IconName =
   | 'globe' | 'plug' | 'package' | 'cloud' | 'home' | 'network' | 'test-tube' | 'book-open' | 'palette'
   | 'film' | 'music' | 'wifi' | 'bot' | 'wallet' | 'graduation-cap' | 'flask' | 'smartphone'
   | 'brand-apple' | 'brand-android' | 'brand-windows' | 'brand-linux' | 'brand-wechat' | 'puzzle' | 'mail'
+  | 'reply' | 'map-pin' | 'tablet' | 'brand-github'
 
 /** 标签分组：领域 / 平台 / 语言 / 内容 */
 export type TagGroup = 'topic' | 'platform' | 'language' | 'content'
@@ -74,13 +77,22 @@ export interface Author {
   avatarUrl?: string | null
 }
 
+/** 接口返回的评论（扁平列表，回复通过 parentId 挂到顶层评论） */
 export interface CommentItem {
-  id: string
-  author: string
+  id: number
+  /** 顶层评论为 null */
+  parentId: number | null
   body: string
   /** ISO 时间 */
   createdAt: string
+  author: { handle: string; name: string; avatarUrl: string | null }
+  /** 回复「某条回复」时被回复的人 */
+  replyTo: { handle: string; name: string } | null
+  /** IP 属地：国家/地区代码 + 中国大陆省级代码 */
+  geo: { country: string; region: string }
+  device: Device
   likes: number
+  liked: boolean
 }
 
 /** repo：从 GitHub 导入的项目；article：用 Markdown 介绍的项目；post：独立文章（分区固定为 Article） */
