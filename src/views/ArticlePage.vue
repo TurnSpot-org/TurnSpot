@@ -6,10 +6,11 @@ import ArticleToc from '../components/ArticleToc.vue'
 import AuthorCard from '../components/AuthorCard.vue'
 import RelatedProjects from '../components/RelatedProjects.vue'
 import BottomSheet from '../components/BottomSheet.vue'
+import BadgeEmbed from '../components/BadgeEmbed.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
 import { loadUser } from '../composables/useUsers'
 import { fetchProject, isArticle, recordView, useProjects } from '../composables/useProjects'
-import { HOME_HREF } from '../composables/useRoute'
+import { HOME_HREF, useRoute } from '../composables/useRoute'
 import { useFavorites } from '../composables/useFavorites'
 import { useAccount } from '../composables/useAccount'
 import { READ_MS } from '../../shared/rules'
@@ -38,7 +39,7 @@ const loadState = ref<'loading' | 'ready' | 'notfound' | 'error'>('loading')
 const project = computed<Project | undefined>(() => detail.value ?? (loadState.value === 'notfound' ? undefined : findProject(props.id)))
 
 // 停留超过 10 秒记为阅读
-const { earn, authorOf } = useAccount()
+const { earn, authorOf, id, ready: accountReady } = useAccount()
 watch(
   () => project.value?.id,
   (id, _, onCleanup) => {
@@ -216,6 +217,41 @@ async function load() {
   measure()
 }
 
+// ---------- README 徽章面板（仅作者可见）----------
+const isAuthor = computed(() => !!id.value && id.value === project.value?.author)
+const badgeOpen = ref(false)
+const badgeSheet = ref(false)
+/** 从过审通知进入时显示上线提示；手动打开不显示 */
+const badgeFromInbox = ref(false)
+function openBadge() {
+  badgeFromInbox.value = false
+  if (isNarrow.value) badgeSheet.value = true
+  else badgeOpen.value = !badgeOpen.value
+}
+watch([badgeOpen, badgeSheet], ([a, b]) => {
+  if (!a && !b) badgeFromInbox.value = false
+})
+
+// `#/p/:id?badge`：登录状态与项目详情都就绪后，作者本人自动展开一次，然后立即从地址栏去掉参数，
+// 刷新、返回或分享链接都不会再弹出
+const { query, path, replace } = useRoute()
+watch(
+  [() => query.value.has('badge'), accountReady, loadState],
+  ([wanted, ready, state]) => {
+    if (!wanted || !ready || state === 'loading') return
+    if (isAuthor.value && project.value?.url) {
+      badgeFromInbox.value = true
+      if (isNarrow.value) badgeSheet.value = true
+      else badgeOpen.value = true
+    }
+    const rest = new URLSearchParams(query.value)
+    rest.delete('badge')
+    const q = rest.toString()
+    replace(q ? `${path.value}?${q}` : path.value)
+  },
+  { immediate: true, flush: 'post' },
+)
+
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onScroll)
@@ -283,6 +319,9 @@ onBeforeUnmount(() => {
               <a v-if="project.url" class="btn btn-primary" :href="project.url" target="_blank" rel="noopener noreferrer">
                 <AppIcon name="external-link" size="sm" />{{ t('visit') }}
               </a>
+              <button v-if="isAuthor && project.url" type="button" class="btn badge-btn" :class="{ 'is-active': badgeOpen }" :title="t('badgePanelTitle')" @click="openBadge">
+                <AppIcon name="award" size="sm" />{{ t('badgeBtn') }}
+              </button>
               <div class="btn-group">
                 <button
                   type="button"
@@ -300,6 +339,18 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </div>
+
+          <Transition name="badge-panel">
+            <div v-if="isAuthor && badgeOpen" class="badge-panel">
+              <div class="badge-panel-header">
+                <span class="badge-panel-title">{{ t('badgePanelTitle') }}</span>
+                <span class="badge-panel-desc">{{ t('badgePanelDesc') }}</span>
+                <button type="button" class="badge-panel-close" :aria-label="t('close')" @click="badgeOpen = false"><AppIcon name="x" size="sm" /></button>
+              </div>
+              <p v-if="badgeFromInbox" class="badge-intro">{{ t('badgeInboxIntro') }}</p>
+              <BadgeEmbed :id="project.id" :owner="project.owner" :name="project.name" />
+            </div>
+          </Transition>
 
           <h1 class="article-title">{{ project.title }}</h1>
 
@@ -399,6 +450,9 @@ onBeforeUnmount(() => {
         <button v-if="toc.length" type="button" class="mbar-btn" aria-haspopup="dialog" @click="tocSheet = true">
           <AppIcon name="list" size="sm" /><span>{{ t('toc') }}</span>
         </button>
+        <button v-if="isAuthor && project.url" type="button" class="mbar-btn" @click="badgeSheet = true">
+          <AppIcon name="award" size="sm" /><span>{{ t('badgeBtn') }}</span>
+        </button>
         <a v-if="project.url" class="mbar-btn mbar-visit" :href="project.url" target="_blank" rel="noopener noreferrer">
           <AppIcon name="external-link" size="sm" /><span>{{ t('visit') }}</span>
         </a>
@@ -406,6 +460,13 @@ onBeforeUnmount(() => {
     </Transition>
     <BottomSheet v-if="isNarrow && toc.length" v-model:open="tocSheet" :title="t('toc')">
       <ArticleToc :items="toc" :active-id="activeId" @jump="jumpFromSheet" />
+    </BottomSheet>
+    <BottomSheet v-if="isNarrow && isAuthor" v-model:open="badgeSheet" :title="t('badgePanelTitle')">
+      <div class="badge-sheet-body">
+        <p v-if="badgeFromInbox" class="badge-intro">{{ t('badgeInboxIntro') }}</p>
+        <p class="badge-sheet-desc">{{ t('badgePanelDesc') }}</p>
+        <BadgeEmbed :id="project.id" :owner="project.owner" :name="project.name" />
+      </div>
     </BottomSheet>
   </div>
 </template>

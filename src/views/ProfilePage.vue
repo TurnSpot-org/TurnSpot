@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import LevelBadge from '../components/LevelBadge.vue'
 import UserAvatar from '../components/UserAvatar.vue'
+import BottomSheet from '../components/BottomSheet.vue'
+import BadgeEmbed from '../components/BadgeEmbed.vue'
 import { useProjects } from '../composables/useProjects'
 import { cachedUser, loadUser } from '../composables/useUsers'
 import { HOME_HREF, newHref, projectHref, settingsHref, userHref, type ProfileTab } from '../composables/useRoute'
@@ -49,6 +51,13 @@ const byNewest = (a: Project, b: Project) => b.publishedAt.localeCompare(a.publi
 const owned = computed(() => allProjects.value.filter((p) => p.author === props.handle))
 const projects = computed(() => owned.value.filter((p) => p.category !== 'Article').sort(byNewest))
 const articles = computed(() => owned.value.filter((p) => p.category === 'Article').sort(byNewest))
+// ---------- README 徽章（仅本人的项目）----------
+const badgeTarget = ref<Project | null>(null)
+const badgeOpen = ref(false)
+function openBadge(p: Project) {
+  badgeTarget.value = p
+  badgeOpen.value = true
+}
 const exists = computed(() => isSelf.value || !!remote.value || owned.value.length > 0)
 
 // ---------- 关注 ----------
@@ -329,6 +338,7 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
                   <span class="meta-item">{{ t('publishedOn', { d: localDay(p.publishedAt) }) }}</span>
                 </div>
               </div>
+              <div class="row-actions">
               <button
                 type="button"
                 class="btn btn-sm row-star"
@@ -339,6 +349,16 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
               >
                 <AppIcon name="bookmark" size="sm" />{{ isFavorited(p.id) ? t('favorited') : t('favorite') }}
               </button>
+              <button
+                v-if="isSelf && tab === 'projects' && p.url"
+                type="button"
+                class="btn btn-sm list-badge-btn"
+                :title="t('badgePanelTitle')"
+                @click="openBadge(p)"
+              >
+                <AppIcon name="award" size="sm" />{{ t('badgeBtn') }}
+              </button>
+            </div>
             </li>
           </ul>
 
@@ -395,5 +415,11 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
         </template>
       </div>
     </div>
+    <BottomSheet v-if="isSelf" v-model:open="badgeOpen" class="badge-dialog" :title="t('badgePanelTitle')">
+      <div v-if="badgeTarget" class="badge-sheet-body">
+        <p class="badge-sheet-desc">{{ t('badgePanelDesc') }}</p>
+        <BadgeEmbed :id="badgeTarget.id" :owner="badgeTarget.owner" :name="badgeTarget.name" />
+      </div>
+    </BottomSheet>
   </template>
 </template>

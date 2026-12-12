@@ -136,6 +136,8 @@ export interface Submission {
   reviewNote: string
   createdAt: string
   reviewedAt: string | null
+  /** 排期的公开时间；晚于当前时间表示已过审、排队待公开 */
+  publishAt: string | null
 }
 
 /** 新建投稿的请求体 */
@@ -147,7 +149,8 @@ export type SubmissionInput =
 /** 收件箱通知（服务端返回） */
 export interface InboxItem {
   id: number
-  kind: 'submitted' | 'approved' | 'rejected' | 'removed'
+  /** published：排期到点、已公开 */
+  kind: 'submitted' | 'approved' | 'published' | 'rejected' | 'removed'
   submissionId: number | null
   submissionKind: SubmissionKind
   title: string
@@ -155,4 +158,6 @@ export interface InboxItem {
   note: string
   createdAt: string
   read: boolean
+  /** approved 通知：投稿当前排期的公开时间（会随重排变化） */
+  publishAt: string | null
 }

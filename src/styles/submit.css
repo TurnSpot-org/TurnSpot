@@ -62,6 +62,8 @@
 .label-attention { color: var(--attention); border-color: var(--attention-emphasis); }
 .label-success { color: var(--success); border-color: var(--success-emphasis); }
 .label-danger { color: var(--danger); border-color: var(--danger); }
+/* 已过审、排队待公开 */
+.label-accent { color: var(--accent); border-color: var(--accent-emphasis); }
 
 /* ---------- 来源单选 ---------- */
 .source-picker { margin: 0 0 24px; padding: 0 0 24px; border: 0; border-bottom: 1px solid var(--border-muted); display: flex; flex-wrap: wrap; gap: 8px 32px; }

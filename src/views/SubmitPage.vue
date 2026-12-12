@@ -4,6 +4,8 @@ import AppIcon from '../components/AppIcon.vue'
 import ImportForm from '../components/submit/ImportForm.vue'
 import ArticleForm from '../components/submit/ArticleForm.vue'
 import CardPreview from '../components/submit/CardPreview.vue'
+import BottomSheet from '../components/BottomSheet.vue'
+import BadgeEmbed from '../components/BadgeEmbed.vue'
 import { HOME_HREF, MY_SUBMISSIONS_HREF, projectHref, loginHref, newHref, settingsHref, useRoute, type NewKind } from '../composables/useRoute'
 import { useAccount } from '../composables/useAccount'
 import { useSubmissions } from '../composables/useSubmissions'
@@ -18,7 +20,7 @@ import '../styles/submit.css'
 /** project：投稿项目（GitHub 导入 / 手动编辑）；article：撰写独立文章 */
 const props = defineProps<{ kind: NewKind }>()
 
-const { t, formatRelative } = useI18n()
+const { t, formatRelative, formatDay } = useI18n()
 const { submissions, remove } = useSubmissions()
 const { me, ready, level, canSubmit } = useAccount()
 const xpNeeded = computed(() => LEVELS[SUBMIT_MIN_LEVEL].xp - (me.value?.xp ?? 0))
@@ -67,6 +69,15 @@ function viewMine() {
   mineEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+// ---------- README 徽章（已过审的仓库项目）----------
+const badgeTarget = ref<{ id: number; owner: string; name: string } | null>(null)
+const badgeOpen = ref(false)
+function openBadge(s: Submission) {
+  if (!s.owner || !s.name) return
+  badgeTarget.value = { id: s.id, owner: s.owner, name: s.name }
+  badgeOpen.value = true
+}
+
 const removing = ref<number | null>(null)
 async function withdraw(s: Submission) {
   if (!window.confirm(t(s.status === 'pending' ? 'subWithdrawConfirm' : 'subDeleteConfirm'))) return
@@ -86,6 +97,10 @@ const STATUS = {
   rejected: { label: 'subRejected', cls: 'label-danger' },
   removed: { label: 'subRemoved', cls: 'label-danger' },
 } as const
+
+/** 已过审但还没到排期的公开时间 */
+const isScheduled = (s: Submission) => s.status === 'approved' && !!s.publishAt && Date.parse(s.publishAt) > Date.now()
+const isLive = (s: Submission) => s.status === 'approved' && !isScheduled(s)
 
 const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSourceRepo' | 'subSourceArticle' }[] = [
   { id: 'repo', icon: 'repo', label: 'subSourceRepo' },
@@ -151,9 +166,10 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
           <AppIcon :name="s.kind === 'post' ? 'file-text' : 'repo'" class="muted sub-row-icon" />
           <div class="sub-row-main">
             <div class="sub-row-title">
-              <a v-if="s.status === 'approved'" :href="projectHref(s.id)" class="sub-row-link"><strong>{{ s.title }}</strong></a>
+              <a v-if="isLive(s)" :href="projectHref(s.id)" class="sub-row-link"><strong>{{ s.title }}</strong></a>
               <strong v-else>{{ s.title }}</strong>
-              <span class="label" :class="STATUS[s.status].cls">{{ t(STATUS[s.status].label) }}</span>
+              <span v-if="isScheduled(s)" class="label label-accent" :title="new Date(s.publishAt!).toLocaleString()">{{ t('subScheduled', { day: formatDay(s.publishAt!) }) }}</span>
+              <span v-else class="label" :class="STATUS[s.status].cls">{{ t(STATUS[s.status].label) }}</span>
             </div>
             <div class="sub-row-meta">
               <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer" class="mono">{{ s.owner }}/{{ s.name }}</a>
@@ -165,6 +181,13 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
             </p>
           </div>
           <button
+            v-if="isLive(s) && s.url && s.owner && s.name"
+            type="button"
+            class="btn btn-sm list-badge-btn"
+            :title="t('badgePanelTitle')"
+            @click="openBadge(s)"
+          ><AppIcon name="award" size="sm" />{{ t('badgeBtn') }}</button>
+          <button
             v-if="s.status === 'pending' || s.status === 'rejected'"
             type="button"
             class="btn btn-sm btn-danger-outline"
@@ -175,5 +198,11 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
       </TransitionGroup>
       <p v-else class="my-submissions-empty">{{ t('subMineEmpty') }}</p>
     </section>
+    <BottomSheet v-model:open="badgeOpen" class="badge-dialog" :title="t('badgePanelTitle')">
+      <div v-if="badgeTarget" class="badge-sheet-body">
+        <p class="badge-sheet-desc">{{ t('badgePanelDesc') }}</p>
+        <BadgeEmbed :id="badgeTarget.id" :owner="badgeTarget.owner" :name="badgeTarget.name" />
+      </div>
+    </BottomSheet>
   </div>
 </template>

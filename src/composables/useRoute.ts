@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 
 /**
  * 极简 hash 路由：`#/` 首页，`#/p/:id` 详情页，`#/new/project|article` 新建，`#/u/:handle[/tab]` 个人主页，
- * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册，`#/admin[/submissions|users|comments]` 后台；`?` 之后为查询参数。
+ * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册，`#/admin[/submissions|posts|schedule|users|comments]` 后台（submissions 为项目审核）；`?` 之后为查询参数。
  * 无需引入路由库，且兼容 base: './' 的静态部署
  */
 export type NewKind = 'project' | 'article'
@@ -12,7 +12,7 @@ export type SettingsSection = 'profile' | 'account' | 'level'
 export type SignupStep = 'form' | 'interests'
 /** 隐私政策 / 服务条款 */
 export type LegalDoc = 'privacy' | 'terms'
-export type AdminSection = 'overview' | 'submissions' | 'users' | 'comments'
+export type AdminSection = 'overview' | 'submissions' | 'posts' | 'schedule' | 'users' | 'comments'
 export type Route =
   | { name: 'home' }
   | { name: 'project'; id: number }
@@ -32,7 +32,7 @@ function parse(path: string): Route {
   if (/^#\/login\/?$/.test(path)) return { name: 'login' }
   const lg = /^#\/(privacy|terms)\/?$/.exec(path)
   if (lg) return { name: 'legal', doc: lg[1] as LegalDoc }
-  const ad = /^#\/admin(?:\/(submissions|users|comments))?\/?$/.exec(path)
+  const ad = /^#\/admin(?:\/(submissions|posts|schedule|users|comments))?\/?$/.exec(path)
   if (ad) return { name: 'admin', section: (ad[1] as AdminSection | undefined) ?? 'overview' }
   const su = /^#\/signup(?:\/(interests))?\/?$/.exec(path)
   if (su) return { name: 'signup', step: su[1] ? 'interests' : 'form' }
@@ -57,6 +57,8 @@ const route = computed(() => parse(split.value.path))
 const query = computed(() => new URLSearchParams(split.value.query))
 
 export const projectHref = (id: number) => `#/p/${id}`
+/** 过审通知：打开项目页并自动展开 README 徽章面板（一次性参数，打开后即从地址栏移除） */
+export const projectBadgeHref = (id: number) => `#/p/${id}?badge`
 export const HOME_HREF = '#/'
 export const newHref = (kind: NewKind) => `#/new/${kind}`
 export const MY_SUBMISSIONS_HREF = '#/new/project?section=mine'

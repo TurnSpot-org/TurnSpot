@@ -1,0 +1,37 @@
+/* README 徽章（BadgeEmbed 共用；文章页、个人主页、我的投稿） */
+.badge-rows { display: flex; flex-direction: column; gap: 14px; }
+.badge-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.badge-row-head { display: flex; align-items: center; width: 100%; }
+.badge-label { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
+.badge-preview { display: block; max-width: 100%; }
+.badge-code {
+  display: block; width: 100%; padding: 6px 8px;
+  font-size: 11px; line-height: 1.5; color: var(--fg-muted);
+  background: var(--bg); border: 1px solid var(--border-muted); border-radius: 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.badge-copy-btn { margin-left: auto; height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.badge-copy-btn.is-copied, .badge-copy-btn.is-copied .ic { color: var(--success-fg, #1a7f37); }
+
+
+/* 列表中的徽章按钮与弹窗 */
+.list-badge-btn .ic { color: var(--accent); }
+.badge-sheet-body { padding: 0 0 8px; }
+.badge-sheet-desc { font-size: 13px; color: var(--fg-muted); margin: 0 0 14px; }
+/* 宽屏：底部面板改为居中弹窗 */
+@media (min-width: 768px) {
+  .sheet.badge-dialog {
+    inset: 0; margin: auto; width: min(560px, calc(100% - 48px)); height: fit-content;
+    border-bottom: 1px solid var(--border); border-radius: 12px;
+    transform: translateY(12px); opacity: 0;
+    transition: transform 0.2s var(--ease), opacity 0.2s;
+  }
+  .sheet.badge-dialog.is-visible { transform: none; opacity: 1; }
+}
+
+/* 从过审通知进入时的上线提示 */
+.badge-intro {
+  margin: 0 0 12px; padding: 8px 10px;
+  font-size: 13px; line-height: 1.5; color: var(--fg);
+  background: var(--accent-subtle); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 6px;
+}

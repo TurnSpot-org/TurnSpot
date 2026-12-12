@@ -3,23 +3,34 @@ import { computed, ref } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import { useDropdown } from '../../composables/useDropdown'
 import { useInbox } from '../../composables/useInbox'
-import { MY_SUBMISSIONS_HREF, newHref, projectHref } from '../../composables/useRoute'
+import { MY_SUBMISSIONS_HREF, newHref, projectBadgeHref, projectHref } from '../../composables/useRoute'
 import { useI18n } from '../../i18n'
 import type { InboxItem } from '../../types'
 
 /** GitHub 同款 Inbox 按钮：有未读时右上角显示蓝点 */
-const { t, formatRelative } = useI18n()
+const { t, formatRelative, formatDay } = useI18n()
 const { items, unread, markRead, markAllRead, remove } = useInbox()
 const root = ref<HTMLElement | null>(null)
 const menu = useDropdown(root)
 
 const label = computed(() => (unread.value ? `${t('inbox')} · ${t('inboxUnread', { n: unread.value })}` : t('inbox')))
 
-const REASON = { submitted: 'inboxSubmitted', approved: 'inboxApproved', rejected: 'inboxRejected', removed: 'inboxRemoved' } as const
-const ICON = { submitted: 'clock', approved: 'check-circle', rejected: 'alert-circle', removed: 'alert-circle' } as const
-/** 过审的直接打开项目页，其余去投稿记录 */
-const hrefOf = (n: InboxItem) =>
-  n.kind === 'approved' && n.submissionId ? projectHref(n.submissionId) : n.submissionKind === 'post' ? newHref('article') : MY_SUBMISSIONS_HREF
+const REASON = { submitted: 'inboxSubmitted', approved: 'inboxApproved', published: 'inboxPublished', rejected: 'inboxRejected', removed: 'inboxRemoved' } as const
+const ICON = { submitted: 'clock', approved: 'check-circle', published: 'zap', rejected: 'alert-circle', removed: 'alert-circle' } as const
+
+/** 过审后排队待公开（排期在未来） */
+const scheduled = (n: InboxItem) => n.kind === 'approved' && !!n.publishAt && Date.parse(n.publishAt) > Date.now()
+const reasonOf = (n: InboxItem) => (scheduled(n) ? t('inboxApprovedAt', { day: formatDay(n.publishAt!) }) : t(REASON[n.kind]))
+
+/**
+ * 已上线：打开项目页并展开徽章面板；过审但未公开：去投稿记录看排期；
+ * 早期的过审通知（过审即公开）直接打开项目页
+ */
+function hrefOf(n: InboxItem) {
+  if (n.submissionId && n.kind === 'published') return projectBadgeHref(n.submissionId)
+  if (n.submissionId && n.kind === 'approved' && !scheduled(n)) return projectHref(n.submissionId)
+  return n.submissionKind === 'post' ? newHref('article') : MY_SUBMISSIONS_HREF
+}
 
 function open(n: InboxItem) {
   markRead(n.id)
@@ -57,7 +68,7 @@ function open(n: InboxItem) {
                   <time :datetime="n.createdAt">{{ formatRelative(n.createdAt) }}</time>
                 </span>
                 <span class="inbox-title">{{ n.title }}</span>
-                <span class="inbox-reason" :class="`is-${n.kind}`"><AppIcon :name="ICON[n.kind]" size="sm" />{{ t(REASON[n.kind]) }}</span>
+                <span class="inbox-reason" :class="`is-${n.kind}`"><AppIcon :name="ICON[n.kind]" size="sm" />{{ reasonOf(n) }}</span>
                 <span v-if="(n.kind === 'rejected' || n.kind === 'removed') && n.note" class="inbox-note">{{ n.note }}</span>
               </span>
               <span v-if="!n.read" class="inbox-dot" :aria-label="t('inboxUnreadOne')" />

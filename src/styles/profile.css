@@ -194,6 +194,7 @@
 }
 .row-item .topics { margin-top: 8px; }
 .row-item .row-meta { margin-top: 10px; }
+.row-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex-shrink: 0; }
 .row-star { flex-shrink: 0; }
 .row-star .ic { color: var(--fg-muted); }
 .row-star[aria-pressed="true"] .ic { color: var(--attention-emphasis); fill: var(--attention-emphasis); }

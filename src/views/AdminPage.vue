@@ -4,6 +4,7 @@ import AppIcon from '../components/AppIcon.vue'
 import AdminUsers from '../components/admin/AdminUsers.vue'
 import AdminComments from '../components/admin/AdminComments.vue'
 import AdminSubmissions from '../components/admin/AdminSubmissions.vue'
+import AdminSchedule from '../components/admin/AdminSchedule.vue'
 import { useAccount } from '../composables/useAccount'
 import { adminHref, loginHref, useRoute, type AdminSection } from '../composables/useRoute'
 import { useI18n, type MessageKey } from '../i18n'
@@ -26,14 +27,16 @@ watchEffect(() => {
 
 const sections = computed<{ id: AdminSection; icon: IconName; label: string; count?: number }[]>(() => [
   { id: 'overview', icon: 'bar-chart', label: t('adminOverview') },
-  { id: 'submissions', icon: 'inbox', label: t('adminSubmissions'), count: stats.value?.pendingSubmissions || undefined },
+  { id: 'submissions', icon: 'repo', label: t('adminProjects'), count: stats.value?.pendingProjects || undefined },
+  { id: 'posts', icon: 'file-text', label: t('adminPosts'), count: stats.value?.pendingPosts || undefined },
+  { id: 'schedule', icon: 'calendar-days', label: t('adminSchedule') },
   { id: 'users', icon: 'user', label: t('adminUsers') },
   { id: 'comments', icon: 'message', label: t('adminComments') },
 ])
 const title = computed(() => sections.value.find((s) => s.id === props.section)!.label)
 
 // ---------- 概览 ----------
-interface Stats { pendingSubmissions: number; users: number; usersWeek: number; banned: number; comments: number; commentsWeek: number; activeSessions: number }
+interface Stats { pendingSubmissions: number; pendingProjects: number; pendingPosts: number; users: number; usersWeek: number; banned: number; comments: number; commentsWeek: number; activeSessions: number }
 const stats = ref<Stats | null>(null)
 const statsError = ref('')
 
@@ -57,7 +60,8 @@ const tiles = computed(() => {
   const s = stats.value
   if (!s) return []
   const list: { label: MessageKey; value: number; delta?: number; note?: MessageKey; href?: string }[] = [
-    { label: 'statPending', value: s.pendingSubmissions, href: adminHref('submissions') },
+    { label: 'statPendingProjects', value: s.pendingProjects, href: adminHref('submissions') },
+    { label: 'statPendingPosts', value: s.pendingPosts, href: adminHref('posts') },
     { label: 'statUsers', value: s.users, delta: s.usersWeek, href: adminHref('users') },
     { label: 'statComments', value: s.comments, delta: s.commentsWeek, href: adminHref('comments') },
     { label: 'statActive', value: s.activeSessions, note: 'statActiveNote' },
@@ -127,11 +131,18 @@ watch(() => props.section, () => (flash.value = null))
               <dd v-else-if="tile.note" class="stat-delta">{{ t(tile.note) }}</dd>
             </div>
             <template v-if="!stats">
-              <div v-for="i in 5" :key="i" class="stat-tile is-loading" aria-hidden="true" />
+              <div v-for="i in 6" :key="i" class="stat-tile is-loading" aria-hidden="true" />
             </template>
           </dl>
         </template>
-        <AdminSubmissions v-else-if="section === 'submissions'" @flash="flash = $event" @reviewed="loadStats" />
+        <AdminSubmissions
+          v-else-if="section === 'submissions' || section === 'posts'"
+          :key="section"
+          :lane="section === 'posts' ? 'post' : 'project'"
+          @flash="flash = $event"
+          @reviewed="loadStats"
+        />
+        <AdminSchedule v-else-if="section === 'schedule'" @flash="flash = $event" />
         <AdminUsers v-else-if="section === 'users'" @flash="flash = $event" />
         <AdminComments v-else @flash="flash = $event" />
       </div>

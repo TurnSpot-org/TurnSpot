@@ -22,9 +22,11 @@ type Tab = SubmissionStatus | 'shelved'
 type Detail = Row & { body: string; reviewer: string | null }
 interface Page { submissions: Row[]; total: number; page: number; pageSize: number }
 
+/** project：项目（GitHub 导入 / Markdown 介绍）；post：独立文章 */
+const props = defineProps<{ lane: 'project' | 'post' }>()
 const emit = defineEmits<{ flash: [{ kind: 'success' | 'danger'; text: string }]; reviewed: [] }>()
 
-const { t, formatRelative } = useI18n()
+const { t, formatRelative, formatDay } = useI18n()
 const { query, navigate } = useRoute()
 
 const STATUSES: { id: Tab; label: 'subPending' | 'adminShelved' | 'subApproved' | 'subRejected' | 'subRemoved' }[] = [
@@ -34,6 +36,8 @@ const STATUSES: { id: Tab; label: 'subPending' | 'adminShelved' | 'subApproved' 
   { id: 'rejected', label: 'subRejected' },
   { id: 'removed', label: 'subRemoved' },
 ]
+/** 已过审、排队待公开 */
+const isScheduled = (s: Submission) => !!s.publishAt && Date.parse(s.publishAt) > Date.now()
 const KIND_LABEL = { repo: 'subKindRepo', article: 'subKindArticle', post: 'subKindPost' } as const
 
 const status = computed<Tab>(() => {
@@ -48,7 +52,7 @@ watch(page, () => window.scrollTo({ top: 0 }))
 
 const hrefFor = (p: { status?: Tab; q?: string; page?: number }) => {
   const st = p.status ?? status.value
-  return adminHref('submissions', {
+  return adminHref(props.lane === 'post' ? 'posts' : 'submissions', {
     status: st === 'pending' ? '' : st,
     q: p.q ?? q.value,
     page: p.page && p.page > 1 ? String(p.page) : '',
@@ -69,7 +73,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const params = new URLSearchParams({ status: status.value, q: q.value, page: String(page.value) })
+    const params = new URLSearchParams({ status: status.value, lane: props.lane, q: q.value, page: String(page.value) })
     const res = await api<Page>('GET', `/api/admin/submissions?${params}`)
     if (my === seq) data.value = res
   } catch (e) {
@@ -134,8 +138,12 @@ const DONE = { approve: 'adminSubApproved', reject: 'adminSubRejected', remove: 
 async function review(s: Row, action: keyof typeof DONE) {
   busy.value = true
   try {
-    await api('PUT', `/api/admin/submissions/${s.id}/${action}`, action === 'approve' ? {} : { json: { note: note.value.trim() } })
-    emit('flash', { kind: 'success', text: t(DONE[action], { title: s.title }) })
+    const r = await api<{ submission: Detail }>('PUT', `/api/admin/submissions/${s.id}/${action}`, action === 'approve' ? {} : { json: { note: note.value.trim() } })
+    const at = r.submission.publishAt
+    emit('flash', {
+      kind: 'success',
+      text: action === 'approve' && at ? t('adminSubApprovedAt', { title: s.title, day: formatDay(at) }) : t(DONE[action], { title: s.title }),
+    })
     emit('reviewed')
     if (action !== 'reject') void loadProjects()
     open.value = null
@@ -151,7 +159,7 @@ async function review(s: Row, action: keyof typeof DONE) {
 </script>
 
 <template>
-  <nav class="admin-tabs" :aria-label="t('adminSubmissions')">
+  <nav class="admin-tabs" :aria-label="t(lane === 'post' ? 'adminPosts' : 'adminProjects')">
     <a
       v-for="s in STATUSES"
       :key="s.id"
@@ -198,6 +206,10 @@ async function review(s: Row, action: keyof typeof DONE) {
                 <AppIcon name="chevron-down" size="sm" class="admin-sub-caret" />
               </button>
               <span class="label">{{ t(KIND_LABEL[s.kind]) }}</span>
+              <template v-if="s.status === 'approved' && s.publishAt">
+                <span v-if="isScheduled(s)" class="label label-accent" :title="new Date(s.publishAt).toLocaleString()">{{ t('adminScheduledFor', { day: formatDay(s.publishAt) }) }}</span>
+                <span v-else class="label label-success">{{ t('adminLive') }}</span>
+              </template>
             </div>
             <div class="admin-meta muted">
               <a :href="userHref(s.author.handle)" class="admin-sub-author">
@@ -259,7 +271,7 @@ async function review(s: Row, action: keyof typeof DONE) {
                 </div>
               </template>
               <div v-else-if="detail.status === 'approved'" class="admin-sub-buttons">
-                <a :href="projectHref(s.id)" class="btn"><AppIcon name="external-link" size="sm" />{{ t('adminViewProject') }}</a>
+                <a v-if="!isScheduled(detail)" :href="projectHref(s.id)" class="btn"><AppIcon name="external-link" size="sm" />{{ t('adminViewProject') }}</a>
                 <button type="button" class="btn admin-btn-danger" :disabled="busy" @click="startReject(s.id)">{{ t('adminRemove') }}</button>
               </div>
               <div v-else class="admin-sub-buttons">

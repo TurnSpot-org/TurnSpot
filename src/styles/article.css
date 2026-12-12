@@ -109,6 +109,27 @@
 .star-toggle[aria-pressed="true"] .ic { color: var(--attention-emphasis); fill: var(--attention-emphasis); }
 .star-toggle.pop .ic { animation: starPop 0.45s var(--ease); }
 
+/* Badge button */
+.badge-btn { color: var(--accent); }
+.badge-btn.is-active { background: var(--bg-active); }
+
+/* Badge panel (desktop inline) */
+.badge-panel {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.badge-panel-enter-active, .badge-panel-leave-active { transition: opacity 0.15s, transform 0.15s; }
+.badge-panel-enter-from, .badge-panel-leave-to { opacity: 0; transform: translateY(-6px); }
+.badge-panel-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.badge-panel-title { font-size: 13px; font-weight: 600; }
+.badge-panel-desc { font-size: 12px; color: var(--fg-muted); flex: 1; }
+.badge-panel-close { margin-left: auto; display: flex; align-items: center; padding: 2px; border-radius: 4px; color: var(--fg-muted); background: none; border: none; cursor: pointer; }
+.badge-panel-close:hover { color: var(--fg); background: var(--bg-active); }
+
 .article-title { margin: 14px 0 10px; font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
 @media (min-width: 640px) { .article-title { font-size: 28px; } }
 .article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 12px; color: var(--fg-muted); }
