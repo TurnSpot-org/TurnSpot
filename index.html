@@ -7,15 +7,7 @@
   <meta name="description" content="TurnSpot 启源社区 —— 轮播公平展位的开源项目展示社区" />
   <link rel="icon" href="/favicon-light.svg" type="image/svg+xml" media="(prefers-color-scheme: light)" />
   <link rel="icon" href="/favicon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)" />
-  <script>
-    // 首帧前应用主题，避免闪烁（与 src/composables/useTheme.ts 保持一致）
-    (function () {
-      var mode = 'system';
-      try { mode = localStorage.getItem('ts:theme') || 'system'; } catch (e) {}
-      var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    })();
-  </script>
+  <script src="/theme-init.js"></script>
 </head>
 <body>
   <div id="app"></div>

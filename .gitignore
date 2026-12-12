@@ -6,3 +6,6 @@ dist
 
 # 后端为独立私有仓库
 /server
+
+# 设计原型（仅本地参考，不进公开仓库）
+turnspot原型预览.html
