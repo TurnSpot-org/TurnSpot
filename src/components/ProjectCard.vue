@@ -67,7 +67,6 @@ const failedImage = ref<string>()
         </div>
         <p class="card-tagline">{{ project.title }}</p>
         <p v-if="project.outline" class="card-outline">
-          <span class="outline-tag">Outline</span>
           <template v-for="(part, i) in outlineParts" :key="i">
             <code v-if="part.code">{{ part.text }}</code>
             <template v-else>{{ part.text }}</template>
