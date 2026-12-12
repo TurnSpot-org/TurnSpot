@@ -7,6 +7,7 @@ import { useTheme } from '../composables/useTheme'
 import { useDropdown } from '../composables/useDropdown'
 import CreateMenu from './header/CreateMenu.vue'
 import InboxMenu from './header/InboxMenu.vue'
+import PrefsPanel from './header/PrefsPanel.vue'
 import { HOME_HREF, MY_SUBMISSIONS_HREF, SIGNUP_HREF, loginHref, settingsHref, useRoute, userHref } from '../composables/useRoute'
 import { useAccount } from '../composables/useAccount'
 import type { IconName, Lang, ThemeMode } from '../types'
@@ -39,8 +40,10 @@ async function signOut() {
 
 const langRoot = ref<HTMLElement | null>(null)
 const userRoot = ref<HTMLElement | null>(null)
+const moreRoot = ref<HTMLElement | null>(null)
 const langMenu = useDropdown(langRoot)
 const userMenu = useDropdown(userRoot)
+const moreMenu = useDropdown(moreRoot)
 
 const themeIcon: Record<ThemeMode, IconName> = { system: 'monitor', light: 'sun', dark: 'moon' }
 const themeTitle = computed(() =>
@@ -94,7 +97,7 @@ function toggleUser() {
           <kbd class="kbd">/</kbd>
         </button>
 
-        <div ref="langRoot" class="menu-wrap">
+        <div ref="langRoot" class="menu-wrap header-lang">
           <button
             type="button"
             class="btn"
@@ -125,7 +128,7 @@ function toggleUser() {
           </Transition>
         </div>
 
-        <button type="button" class="btn btn-icon" :title="themeTitle" :aria-label="themeTitle" @click="onThemeClick">
+        <button type="button" class="btn btn-icon header-theme" :title="themeTitle" :aria-label="themeTitle" @click="onThemeClick">
           <AppIcon :key="themeAnimKey" :name="themeIcon[mode]" :class="{ 'icon-pop': themeAnimKey > 0 }" />
         </button>
 
@@ -133,6 +136,23 @@ function toggleUser() {
         <template v-else-if="!self">
           <a :href="loginLink" class="btn">{{ t('signIn') }}</a>
           <a :href="SIGNUP_HREF" class="btn btn-primary">{{ t('signUp') }}</a>
+          <!-- 小屏：语言与主题收进「更多」 -->
+          <div ref="moreRoot" class="menu-wrap header-more">
+            <button
+              type="button"
+              class="btn btn-icon"
+              :title="t('moreOptions')"
+              :aria-label="t('moreOptions')"
+              aria-haspopup="menu"
+              :aria-expanded="moreMenu.open.value"
+              @click="moreMenu.toggle()"
+            >
+              <AppIcon name="more-horizontal" />
+            </button>
+            <Transition name="dropdown">
+              <div v-if="moreMenu.open.value" class="dropdown dropdown-more"><PrefsPanel /></div>
+            </Transition>
+          </div>
         </template>
         <template v-else>
         <CreateMenu />
@@ -161,6 +181,8 @@ function toggleUser() {
               <a :href="userHref(me, 'favorites')" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="bookmark" size="sm" class="muted" />{{ t('myFavorites') }}</a>
               <a :href="MY_SUBMISSIONS_HREF" role="menuitem" class="dropdown-item" @click="goToMySubmissions"><AppIcon name="inbox" size="sm" class="muted" />{{ t('subMine') }}</a>
               <a :href="settingsHref()" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="settings" size="sm" class="muted" />{{ t('settings') }}</a>
+              <div class="dropdown-divider prefs-mobile" />
+              <PrefsPanel class="prefs-mobile" />
               <div class="dropdown-divider" />
               <button type="button" role="menuitem" class="dropdown-item danger" @click="signOut"><AppIcon name="log-out" size="sm" />{{ t('logout') }}</button>
             </div>

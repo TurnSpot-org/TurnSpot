@@ -31,5 +31,10 @@ export function useTheme() {
     try { localStorage.setItem('ts:theme', mode.value) } catch { /* ignore */ }
     apply()
   }
-  return { mode, cycle }
+  function setMode(m: ThemeMode) {
+    mode.value = m
+    try { localStorage.setItem('ts:theme', m) } catch { /* ignore */ }
+    apply()
+  }
+  return { mode, cycle, setMode }
 }

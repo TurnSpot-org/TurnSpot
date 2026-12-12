@@ -10,7 +10,7 @@ export type CoverKind = 'editor' | 'schema' | 'slots' | 'rogue' | 'heartbeat' | 
 export type IconName =
   | 'search' | 'chevron-down' | 'check' | 'monitor' | 'sun' | 'moon' | 'user' | 'settings'
   | 'log-out' | 'layers' | 'bar-chart' | 'sparkles' | 'calendar' | 'calendar-days' | 'award'
-  | 'trophy' | 'star' | 'bookmark' | 'eye' | 'inbox' | 'arrow-up' | 'arrow-down' | 'layout-grid' | 'wrench'
+  | 'trophy' | 'star' | 'bookmark' | 'more-horizontal' | 'eye' | 'inbox' | 'arrow-up' | 'arrow-down' | 'layout-grid' | 'wrench'
   | 'cpu' | 'gamepad' | 'file-text' | 'pen-tool' | 'server' | 'shield' | 'terminal' | 'hexagon'
   | 'blocks' | 'database' | 'zap' | 'corner-down-left' | 'git-fork' | 'repo' | 'cog' | 'gamepad-2'
   | 'arrow-left' | 'external-link' | 'list' | 'message' | 'clock' | 'heart' | 'trash' | 'refresh-cw'

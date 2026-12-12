@@ -98,7 +98,8 @@ defineExpose({ open })
         @keydown="onKeydown"
       />
       <button v-if="query" type="button" class="link-btn mono" @click="query = ''; input?.focus()">Clear</button>
-      <button type="button" class="kbd kbd-btn" @click="close">ESC</button>
+      <button type="button" class="kbd kbd-btn search-esc" @click="close">ESC</button>
+      <button type="button" class="link-btn search-cancel" @click="close">{{ t('cancel') }}</button>
     </div>
 
     <div class="search-syntax">
