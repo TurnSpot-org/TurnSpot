@@ -5,6 +5,9 @@ import AppIcon from './components/AppIcon.vue'
 import AppHeader from './components/AppHeader.vue'
 import SidebarFilter from './components/SidebarFilter.vue'
 import DateRangeBar from './components/DateRangeBar.vue'
+import MobileFilterBar from './components/MobileFilterBar.vue'
+import FilterSheet from './components/FilterSheet.vue'
+import { useMediaQuery } from './composables/useMediaQuery'
 import ProjectCard from './components/ProjectCard.vue'
 import SearchDialog from './components/SearchDialog.vue'
 import CookieNotice from './components/CookieNotice.vue'
@@ -195,6 +198,30 @@ function resetFilters() {
   endDate.value = daysAgoStr(0)
 }
 
+// ---------- 小屏筛选：分区横排，日期 / 排行 / 自定义标签收进底部面板 ----------
+const isNarrow = useMediaQuery('(max-width: 767px)')
+const sheetOpen = ref(false)
+const filterSummary = computed(() => {
+  const s = startDate.value
+  const e = endDate.value
+  let range = `${s.slice(5)} – ${e.slice(5)}`
+  if (e === today.value) {
+    if (s === today.value) range = t('rangeToday')
+    else if (s === daysAgoStr(7)) range = t('rangeLast7')
+    else if (s === daysAgoStr(30)) range = t('rangeLast30')
+  } else if (s === e) range = s.slice(5)
+  return rank.value ? `${t(`rank_${rank.value}`)} · ${range}` : range
+})
+function resetSheet() {
+  label.value = ALL_TAG
+  rank.value = null
+  startDate.value = today.value
+  endDate.value = today.value
+}
+watch(isNarrow, (narrow) => {
+  if (!narrow) sheetOpen.value = false
+})
+
 const searchDialog = ref<InstanceType<typeof SearchDialog> | null>(null)
 const openSearch = () => searchDialog.value?.open(query.value)
 
@@ -251,6 +278,7 @@ const year = new Date().getFullYear()
 
   <main v-else class="layout">
     <SidebarFilter
+      v-if="!isNarrow"
       v-model:label="label"
       v-model:rank="rank"
       :tags="tags"
@@ -270,7 +298,33 @@ const year = new Date().getFullYear()
         <span class="grow">{{ t(notice) }}</span>
         <button type="button" class="flash-close" :aria-label="t('close')" @click="notice = null"><AppIcon name="x" size="sm" /></button>
       </div>
-      <DateRangeBar v-model:start="startDate" v-model:end="endDate" :today="today" :rank-active="rank !== null" />
+      <DateRangeBar v-if="!isNarrow" v-model:start="startDate" v-model:end="endDate" :today="today" :rank-active="rank !== null" />
+      <template v-else>
+        <MobileFilterBar
+          v-model:label="label"
+          :tags="tags"
+          :counts="labelCounts"
+          :summary="filterSummary"
+          :active="rank !== null || startDate !== today || endDate !== today"
+          @open="sheetOpen = true"
+        />
+        <FilterSheet v-model:open="sheetOpen" :title="t('filters')" @reset="resetSheet">
+          <DateRangeBar v-model:start="startDate" v-model:end="endDate" :today="today" :rank-active="rank !== null" />
+          <SidebarFilter
+            v-model:label="label"
+            v-model:rank="rank"
+            :tags="tags"
+            :counts="labelCounts"
+            :start-date="startDate"
+            :end-date="endDate"
+            :today="today"
+            @move="move"
+            @toggle="toggle"
+            @reset-tags="resetTags"
+            @select-interval="applyInterval"
+          />
+        </FilterSheet>
+      </template>
 
       <div class="result-summary">
         <span>

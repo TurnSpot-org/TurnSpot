@@ -76,13 +76,15 @@ const failedImage = ref<string>()
           <button v-for="tag in project.tags" :key="tag" type="button" class="topic" @click="emit('pickTag', tag)">
             {{ tag.toLowerCase() }}
           </button>
+          <!-- 小屏只显示前 3 个话题 -->
+          <a v-if="project.tags.length > 3" :href="projectHref(project.id)" class="topic-more" tabindex="-1">+{{ project.tags.length - 3 }}</a>
         </div>
       </div>
 
       <div class="card-meta">
         <div class="meta-left">
           <a :href="userHref(project.author)" class="meta-item meta-user">@{{ project.author }}</a>
-          <span v-if="project.language.name" class="meta-item">
+          <span v-if="project.language.name" class="meta-item meta-lang">
             <span class="lang-dot" :style="{ background: project.language.color }" />{{ project.language.name }}
           </span>
           <span v-if="project.url" class="meta-item meta-stars" :title="t('githubStars')">
@@ -91,7 +93,7 @@ const failedImage = ref<string>()
           <span v-else class="meta-item meta-stars" :title="t('favoritesCount')">
             <AppIcon name="bookmark" size="sm" /><span class="count">{{ formatCompact(project.favorites) }}</span>
           </span>
-          <span v-if="project.url" class="meta-item"><AppIcon name="git-fork" size="sm" />{{ project.forks }}</span>
+          <span v-if="project.url" class="meta-item meta-fork"><AppIcon name="git-fork" size="sm" />{{ project.forks }}</span>
           <span v-if="gainText" class="meta-item meta-gain">★ {{ gainText }}</span>
           <span v-else class="meta-item meta-date mono">{{ date }}</span>
         </div>
