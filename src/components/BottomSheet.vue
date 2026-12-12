@@ -6,7 +6,6 @@ import { useI18n } from '../i18n'
 /** 底部弹出面板（小屏）：基于 <dialog>，自带焦点管理与 Esc 关闭 */
 const open = defineModel<boolean>('open', { required: true })
 defineProps<{ title: string }>()
-const emit = defineEmits<{ reset: [] }>()
 const { t } = useI18n()
 
 const dlg = ref<HTMLDialogElement | null>(null)
@@ -34,7 +33,7 @@ function onBackdrop(e: MouseEvent) {
 <template>
   <dialog ref="dlg" class="sheet" tabindex="-1" :class="{ 'is-visible': visible }" :aria-label="title" @cancel.prevent="open = false" @click="onBackdrop">
     <header class="sheet-head">
-      <button type="button" class="link-btn" @click="emit('reset')">{{ t('reset') }}</button>
+      <span><slot name="start" /></span>
       <strong>{{ title }}</strong>
       <button type="button" class="btn btn-sm btn-primary" @click="open = false"><AppIcon name="check" size="sm" />{{ t('done') }}</button>
     </header>

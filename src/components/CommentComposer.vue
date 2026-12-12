@@ -40,7 +40,7 @@ defineExpose({ clear: () => (draft.value = '') })
 </script>
 
 <template>
-  <form class="comment-composer" :class="{ 'is-compact': compact }" @submit.prevent="submit">
+  <form class="comment-composer" :class="{ 'is-compact': compact, 'has-draft': draft.trim().length > 0 }" @submit.prevent="submit">
     <UserAvatar :handle="id" :src="self?.avatarUrl ?? null" :size="compact ? 24 : 32" />
     <div class="composer-main">
       <textarea

@@ -161,3 +161,13 @@
 .level-table tr.is-current td { background: var(--accent-subtle); }
 .level-table td:nth-child(2) { white-space: nowrap; }
 .level-xp { font-variant-numeric: tabular-nums; }
+
+/* 小屏：有未保存的改动时，保存按钮吸底 */
+@media (max-width: 639px) {
+  .settings-actions.is-dirty {
+    position: sticky; bottom: 0; z-index: 10;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    box-shadow: 0 -1px 0 var(--border-muted), 0 -8px 12px -8px rgba(0, 0, 0, 0.08);
+  }
+}

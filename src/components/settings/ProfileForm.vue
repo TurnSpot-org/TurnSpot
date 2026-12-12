@@ -243,7 +243,7 @@ async function removeAvatar() {
         <p v-if="errors.readme || editorError" id="pf-readme-error" class="field-error" role="alert"><AppIcon name="alert" size="sm" />{{ errors.readme || editorError }}</p>
       </div>
 
-      <div class="settings-actions">
+      <div class="settings-actions" :class="{ 'is-dirty': dirty }">
         <button type="submit" class="btn btn-primary" :disabled="saving">
           <AppIcon v-if="saving" name="loader" size="sm" class="spin" />{{ t('updateProfile') }}
         </button>

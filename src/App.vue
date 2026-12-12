@@ -6,7 +6,7 @@ import AppHeader from './components/AppHeader.vue'
 import SidebarFilter from './components/SidebarFilter.vue'
 import DateRangeBar from './components/DateRangeBar.vue'
 import MobileFilterBar from './components/MobileFilterBar.vue'
-import FilterSheet from './components/FilterSheet.vue'
+import BottomSheet from './components/BottomSheet.vue'
 import { useMediaQuery } from './composables/useMediaQuery'
 import ProjectCard from './components/ProjectCard.vue'
 import SearchDialog from './components/SearchDialog.vue'
@@ -308,7 +308,8 @@ const year = new Date().getFullYear()
           :active="rank !== null || startDate !== today || endDate !== today"
           @open="sheetOpen = true"
         />
-        <FilterSheet v-model:open="sheetOpen" :title="t('filters')" @reset="resetSheet">
+        <BottomSheet v-model:open="sheetOpen" :title="t('filters')">
+          <template #start><button type="button" class="link-btn" @click="resetSheet">{{ t('reset') }}</button></template>
           <DateRangeBar v-model:start="startDate" v-model:end="endDate" :today="today" :rank-active="rank !== null" />
           <SidebarFilter
             v-model:label="label"
@@ -323,7 +324,7 @@ const year = new Date().getFullYear()
             @reset-tags="resetTags"
             @select-interval="applyInterval"
           />
-        </FilterSheet>
+        </BottomSheet>
       </template>
 
       <div class="result-summary">

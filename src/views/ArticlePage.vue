@@ -5,6 +5,8 @@ import UserAvatar from '../components/UserAvatar.vue'
 import ArticleToc from '../components/ArticleToc.vue'
 import AuthorCard from '../components/AuthorCard.vue'
 import RelatedProjects from '../components/RelatedProjects.vue'
+import BottomSheet from '../components/BottomSheet.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 import { hasAuthor } from '../data/authors'
 import { fetchProject, isArticle, recordView, useProjects } from '../composables/useProjects'
 import { HOME_HREF } from '../composables/useRoute'
@@ -104,6 +106,28 @@ async function onFavorite() {
   } catch (e) {
     favoriteError.value = apiMessage(e, t)
   }
+}
+
+// ---------- 小屏：底部操作栏（顶部按钮滚出屏幕后出现）、目录面板 ----------
+const isNarrow = useMediaQuery('(max-width: 767px)')
+const actionsEl = ref<HTMLElement | null>(null)
+const actionsOnScreen = ref(true)
+let actionsIo: IntersectionObserver | null = null
+watch(actionsEl, (el) => {
+  actionsIo?.disconnect()
+  if (!el) return
+  actionsIo = new IntersectionObserver(([entry]) => (actionsOnScreen.value = entry.isIntersecting), { rootMargin: '-64px 0px 0px 0px' })
+  actionsIo.observe(el)
+})
+const showBar = computed(() => isNarrow.value && !actionsOnScreen.value)
+const tocSheet = ref(false)
+function jumpFromSheet(id: string) {
+  tocSheet.value = false
+  // 等面板收起后再滚动
+  window.setTimeout(() => jumpTo(id), 220)
+}
+function goComments() {
+  commentsAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 // ---------- 目录高亮 + 阅读进度 ----------
@@ -206,6 +230,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onScroll)
   cancelAnimationFrame(raf)
   io?.disconnect()
+  actionsIo?.disconnect()
 })
 </script>
 
@@ -263,7 +288,7 @@ onBeforeUnmount(() => {
               <span class="truncate"><span class="owner">{{ project.owner }} / </span><strong>{{ project.name }}</strong></span>
               <span class="label">{{ project.category }}</span>
             </span>
-            <div class="article-actions">
+            <div ref="actionsEl" class="article-actions">
               <a v-if="project.url" class="btn btn-primary" :href="project.url" target="_blank" rel="noopener noreferrer">
                 <AppIcon name="external-link" size="sm" />{{ t('visit') }}
               </a>
@@ -307,7 +332,7 @@ onBeforeUnmount(() => {
         </header>
 
         <!-- 窄屏：目录折叠在正文上方 -->
-        <div v-if="toc.length" class="toc-inline">
+        <div v-if="toc.length && !isNarrow" class="toc-inline">
           <button type="button" class="toc-inline-toggle" :aria-expanded="tocOpen" @click="tocOpen = !tocOpen">
             <span><AppIcon name="list" size="sm" />{{ t('toc') }}</span>
             <AppIcon name="chevron-down" size="sm" class="chevron" />
@@ -335,6 +360,14 @@ onBeforeUnmount(() => {
         </div>
       </article>
 
+      <!-- 小屏：作者卡片紧接正文，读完即可关注 -->
+      <AuthorCard
+        v-if="author && isNarrow"
+        :author="author"
+        :project-count="authorProjectCount"
+        @show-projects="emit('search', `author:@${project.author}`)"
+      />
+
       <section ref="commentsAnchor" class="box comments" aria-labelledby="comments-title">
         <h2 id="comments-title" class="comments-title">
           <AppIcon name="message" />{{ t('comments') }}
@@ -348,12 +381,40 @@ onBeforeUnmount(() => {
     <!-- 右：作者 + 相关推荐 -->
     <aside class="article-aside">
       <AuthorCard
-        v-if="author"
+        v-if="author && !isNarrow"
         :author="author"
         :project-count="authorProjectCount"
         @show-projects="emit('search', `author:@${project.author}`)"
       />
       <RelatedProjects :projects="related" />
     </aside>
+
+    <!-- 小屏底部操作栏 -->
+    <Transition name="mbar">
+      <nav v-if="showBar" class="article-mbar" :aria-label="t('articleActions')">
+        <button
+          type="button"
+          class="mbar-btn"
+          :class="{ 'is-on': favorited }"
+          :aria-pressed="favorited"
+          :disabled="isBusy(project.id)"
+          @click="onFavorite"
+        >
+          <AppIcon name="bookmark" size="sm" /><span>{{ favorited ? t('favorited') : t('favorite') }}</span><span class="mono count">{{ formatCompact(favoriteCount) }}</span>
+        </button>
+        <button type="button" class="mbar-btn" @click="goComments">
+          <AppIcon name="message" size="sm" /><span>{{ t('comments') }}</span><span v-if="commentCount !== null" class="mono count">{{ commentCount }}</span>
+        </button>
+        <button v-if="toc.length" type="button" class="mbar-btn" aria-haspopup="dialog" @click="tocSheet = true">
+          <AppIcon name="list" size="sm" /><span>{{ t('toc') }}</span>
+        </button>
+        <a v-if="project.url" class="mbar-btn mbar-visit" :href="project.url" target="_blank" rel="noopener noreferrer">
+          <AppIcon name="external-link" size="sm" /><span>{{ t('visit') }}</span>
+        </a>
+      </nav>
+    </Transition>
+    <BottomSheet v-if="isNarrow && toc.length" v-model:open="tocSheet" :title="t('toc')">
+      <ArticleToc :items="toc" :active-id="activeId" @jump="jumpFromSheet" />
+    </BottomSheet>
   </div>
 </template>
