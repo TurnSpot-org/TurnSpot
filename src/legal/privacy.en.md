@@ -8,6 +8,8 @@ This policy explains what information TurnSpot ("we") collects when you use the 
 
 **Saved items.** When you save a project or article, we store that record. Saving only happens on this site and does not star anything on GitHub.
 
+**Follows.** When you follow another user, we store that relationship.
+
 **Information you provide.** This includes your name, TurnSpot ID, bio, public email, website, social links, location, profile README, uploaded profile picture, and the interests you choose when signing up.
 
 **Comments.** When you post a comment or reply, we store its content and time, together with:
@@ -34,17 +36,17 @@ We use only cookies that are needed for the site to work:
 
 We do not use advertising or third-party tracking cookies.
 
-Your theme, language, home tag order, follows and submission drafts are currently kept in your browser's local storage and are not uploaded to our servers; a draft is only sent when you submit it.
+Your theme, language, home tag order and submission drafts are currently kept in your browser's local storage and are not uploaded to our servers; a draft is only sent when you submit it.
 
 ## What is public
 
-Your public profile (your email only if you choose to show it), your registration number (UID), your comments and their IP location and device type, and your approved submissions (including author, publication date, view count and save count) are visible to everyone. The projects and articles you save are shown on the Saved tab of your profile by default. You can turn this off in Settings → Public profile, after which only you can see them. We do not sell your personal information.
+Your public profile (your email only if you choose to show it), your registration number (UID), your comments and their IP location and device type, and your approved submissions (including author, publication date, view count and save count) are visible to everyone, as are the lists of who you follow and who follows you, and their counts. The projects and articles you save are shown on the Saved tab of your profile by default. You can turn this off in Settings → Public profile, after which only you can see them. We do not sell your personal information.
 
 ## Your choices
 
 - You can view and edit your profile, change or remove your picture, and change your TurnSpot ID in Settings at any time.
 - You can delete comments you have posted, withdraw submissions under review and delete submissions that were not approved. Approved submissions are kept to determine when the same repository can be submitted again.
-- You can delete your account in Settings → Account. We then immediately delete your profile, picture, interests, comments, likes, experience records, saved items, submissions and uploaded images, notifications and sessions, and clear this site's data from your current browser (theme and language preferences are kept).
+- You can delete your account in Settings → Account. We then immediately delete your profile, picture, interests, comments, likes, experience records, saved items, follows, submissions and uploaded images, notifications and sessions, and clear this site's data from your current browser (theme and language preferences are kept).
 
 ## Changes
 

@@ -4,11 +4,11 @@ import AppIcon from '../components/AppIcon.vue'
 import LevelBadge from '../components/LevelBadge.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { useProjects } from '../composables/useProjects'
-import { followersOf, hasAuthor } from '../data/authors'
+import { cachedUser, loadUser } from '../composables/useUsers'
 import { HOME_HREF, newHref, projectHref, settingsHref, userHref, type ProfileTab } from '../composables/useRoute'
 import { useFollows } from '../composables/useFollows'
 import { useFavorites } from '../composables/useFavorites'
-import { toAuthor, useAccount, type PublicUser } from '../composables/useAccount'
+import { useAccount } from '../composables/useAccount'
 import { api } from '../utils/api'
 import { useI18n } from '../i18n'
 import { localDay } from '../utils/date'
@@ -22,42 +22,71 @@ const props = defineProps<{ handle: string; tab: ProfileTab }>()
 const emit = defineEmits<{ pickTag: [tag: string] }>()
 
 const { t, formatCompact } = useI18n()
-const { following: myFollowing, isFollowing, toggleFollow } = useFollows()
+const { isFollowing, isFollowBusy, toggleFollow, followingCount, version: followVersion } = useFollows()
 const { favoritedIds, isFavorited, isBusy, toggleFavorite } = useFavorites()
 
 const { id: me, me: account, authorOf } = useAccount()
 const isSelf = computed(() => props.handle === me.value)
-const getAuthor = authorOf
 
-// 非演示作者、非本人：向服务端查询真实用户
-const remote = ref<PublicUser | null>(null)
+// 公开资料（本人也查询，以取得关注数）；有缓存时先显示缓存，再刷新
 const loading = ref(false)
-if (!isSelf.value && !hasAuthor(props.handle)) {
-  loading.value = true
-  api<{ user: PublicUser }>('GET', `/api/users/${encodeURIComponent(props.handle)}`)
-    .then((r) => (remote.value = r.user))
-    .catch(() => {})
-    .finally(() => (loading.value = false))
-}
-/** 演示作者没有等级 */
+watch(
+  () => props.handle,
+  (handle) => {
+    loading.value = !cachedUser(handle)
+    void loadUser(handle, true).finally(() => {
+      if (handle === props.handle) loading.value = false
+    })
+  },
+  { immediate: true },
+)
+const remote = computed(() => cachedUser(props.handle) ?? null)
 const xp = computed(() => (isSelf.value ? (account.value?.xp ?? null) : (remote.value?.xp ?? null)))
-const author = computed(() => (remote.value && !isSelf.value ? toAuthor(remote.value) : authorOf(props.handle)))
+const author = computed(() => authorOf(props.handle))
 
 const { projects: allProjects } = useProjects()
 const byNewest = (a: Project, b: Project) => b.publishedAt.localeCompare(a.publishedAt)
 const owned = computed(() => allProjects.value.filter((p) => p.author === props.handle))
 const projects = computed(() => owned.value.filter((p) => p.category !== 'Article').sort(byNewest))
 const articles = computed(() => owned.value.filter((p) => p.category === 'Article').sort(byNewest))
-const exists = computed(() => isSelf.value || !!remote.value || hasAuthor(props.handle) || owned.value.length > 0)
+const exists = computed(() => isSelf.value || !!remote.value || owned.value.length > 0)
 
 // ---------- 关注 ----------
 const followed = computed(() => isFollowing(props.handle))
-const followerHandles = computed(() => {
-  const list = followersOf(props.handle)
-  return followed.value && !isSelf.value ? [me.value, ...list] : list
-})
-const followingHandles = computed(() => (isSelf.value ? [...myFollowing.value] : author.value.following))
-const followerCount = computed(() => Math.max(author.value.followers, followersOf(props.handle).length) + (followed.value ? 1 : 0))
+const followerCount = computed(() => author.value.followers)
+const followingTotal = computed(() => (isSelf.value ? followingCount() : author.value.following))
+
+async function onFollow(handle: string) {
+  try {
+    await toggleFollow(handle)
+  } catch {
+    // 失败时按钮已恢复原状态
+  }
+}
+
+type Person = { handle: string; name: string; bio: string; location: string; avatarUrl: string | null }
+const people = ref<Person[]>([])
+const peopleLoading = ref(false)
+const isPeopleTab = (tab: ProfileTab): tab is 'followers' | 'following' => tab === 'followers' || tab === 'following'
+
+async function loadPeople(handle: string, tab: ProfileTab, quiet = false) {
+  if (!isPeopleTab(tab)) return
+  if (!quiet) {
+    people.value = []
+    peopleLoading.value = true
+  }
+  try {
+    const r = await api<{ users: Person[] }>('GET', `/api/users/${encodeURIComponent(handle)}/${tab}`)
+    if (handle === props.handle && tab === props.tab) people.value = r.users
+  } catch {
+    // 读取失败时保留现有列表
+  } finally {
+    if (handle === props.handle && tab === props.tab) peopleLoading.value = false
+  }
+}
+watch([() => props.handle, () => props.tab], ([handle, tab]) => void loadPeople(handle, tab), { immediate: true })
+// 关注 / 取消关注后刷新关注者列表（正在关注列表保持原样，便于撤销）
+watch(followVersion, () => props.tab === 'followers' && void loadPeople(props.handle, props.tab, true))
 
 // ---------- 收藏：默认公开，用户可在设置中关闭（关闭后只有本人可见） ----------
 const favoritesVisible = computed(() => isSelf.value || remote.value?.showFavorites === true)
@@ -169,7 +198,8 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
           type="button"
           class="btn profile-follow"
           :aria-pressed="followed"
-          @click="toggleFollow(handle)"
+          :disabled="isFollowBusy(handle)"
+          @click="onFollow(handle)"
         >
           <AppIcon v-if="followed" name="check" size="sm" />
           {{ followed ? t('following') : t('follow') }}
@@ -182,7 +212,7 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
           </a>
           <span aria-hidden="true">·</span>
           <a :href="userHref(handle, 'following')" :class="{ 'is-current': tab === 'following' }">
-            <strong>{{ followingHandles.length }}</strong> {{ t('followingLabel') }}
+            <strong>{{ formatCompact(followingTotal) }}</strong> {{ t('followingLabel') }}
           </a>
         </div>
 
@@ -334,25 +364,27 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
 
         <!-- 关注者 / 正在关注 -->
         <template v-else>
-          <ul v-if="(tab === 'followers' ? followerHandles : followingHandles).length" class="row-list user-list">
-            <li v-for="h in tab === 'followers' ? followerHandles : followingHandles" :key="h" class="user-item">
-              <a :href="userHref(h)" class="user-avatar-link" tabindex="-1"><UserAvatar :handle="h" :size="48" /></a>
+          <div v-if="peopleLoading" class="empty-state" aria-busy="true" />
+          <ul v-else-if="people.length" class="row-list user-list">
+            <li v-for="u in people" :key="u.handle" class="user-item">
+              <a :href="userHref(u.handle)" class="user-avatar-link" tabindex="-1"><UserAvatar :handle="u.handle" :src="u.avatarUrl" :size="48" /></a>
               <div class="user-body">
-                <a :href="userHref(h)" class="user-names">
-                  <strong>{{ getAuthor(h).name }}</strong>
-                  <span class="muted">{{ h }}</span>
+                <a :href="userHref(u.handle)" class="user-names">
+                  <strong>{{ u.name || u.handle }}</strong>
+                  <span class="muted">{{ u.handle }}</span>
                 </a>
-                <p v-if="getAuthor(h).bio" class="user-bio">{{ getAuthor(h).bio }}</p>
-                <p v-if="getAuthor(h).location" class="user-loc"><AppIcon name="globe" size="sm" />{{ getAuthor(h).location }}</p>
+                <p v-if="u.bio" class="user-bio">{{ u.bio }}</p>
+                <p v-if="u.location" class="user-loc"><AppIcon name="globe" size="sm" />{{ u.location }}</p>
               </div>
               <button
-                v-if="h !== me"
+                v-if="u.handle !== me"
                 type="button"
                 class="btn btn-sm"
-                :aria-pressed="isFollowing(h)"
-                @click="toggleFollow(h)"
+                :aria-pressed="isFollowing(u.handle)"
+                :disabled="isFollowBusy(u.handle)"
+                @click="onFollow(u.handle)"
               >
-                {{ isFollowing(h) ? t('following') : t('follow') }}
+                {{ isFollowing(u.handle) ? t('following') : t('follow') }}
               </button>
             </li>
           </ul>

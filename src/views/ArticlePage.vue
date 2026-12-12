@@ -7,17 +7,16 @@ import AuthorCard from '../components/AuthorCard.vue'
 import RelatedProjects from '../components/RelatedProjects.vue'
 import BottomSheet from '../components/BottomSheet.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
-import { hasAuthor } from '../data/authors'
+import { loadUser } from '../composables/useUsers'
 import { fetchProject, isArticle, recordView, useProjects } from '../composables/useProjects'
 import { HOME_HREF } from '../composables/useRoute'
 import { useFavorites } from '../composables/useFavorites'
-import { toAuthor, useAccount, type PublicUser } from '../composables/useAccount'
+import { useAccount } from '../composables/useAccount'
 import { READ_MS } from '../../shared/rules'
 import { useI18n } from '../i18n'
 import { localDay } from '../utils/date'
-import { api } from '../utils/api'
 import { apiMessage } from '../utils/apiMessage'
-import type { Author, Project, ProjectDetail } from '../types'
+import type { Project, ProjectDetail } from '../types'
 import { renderMarkdown, type TocItem } from '../utils/markdown'
 import '../styles/markdown.css'
 import '../styles/article.css'
@@ -39,7 +38,7 @@ const loadState = ref<'loading' | 'ready' | 'notfound' | 'error'>('loading')
 const project = computed<Project | undefined>(() => detail.value ?? (loadState.value === 'notfound' ? undefined : findProject(props.id)))
 
 // 停留超过 10 秒记为阅读
-const { earn, authorOf, id: myHandle } = useAccount()
+const { earn, authorOf } = useAccount()
 watch(
   () => project.value?.id,
   (id, _, onCleanup) => {
@@ -49,22 +48,14 @@ watch(
   },
   { immediate: true },
 )
-// 演示作者与本人用本地资料，其余向服务端查询
-const remoteAuthor = ref<Author | null>(null)
+// 作者资料（含头像、关注数）向服务端查询并缓存；authorOf 会随缓存更新
 watch(
   () => project.value?.author,
-  (handle) => {
-    remoteAuthor.value = null
-    if (!handle || hasAuthor(handle) || handle === myHandle.value) return
-    api<{ user: PublicUser }>('GET', `/api/users/${encodeURIComponent(handle)}`)
-      .then((r) => {
-        if (project.value?.author === handle) remoteAuthor.value = toAuthor(r.user)
-      })
-      .catch(() => {})
-  },
+  (handle) => void (handle && loadUser(handle)),
   { immediate: true },
 )
-const author = computed(() => (project.value ? (remoteAuthor.value ?? authorOf(project.value.author)) : null))
+
+const author = computed(() => (project.value ? authorOf(project.value.author) : null))
 const authorProjectCount = computed(() => projects.value.filter((p) => p.author === project.value?.author).length)
 
 /** 相关推荐：同分类 + 共同标签加权 */

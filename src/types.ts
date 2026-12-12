@@ -79,9 +79,10 @@ export interface Author {
   /** 昵称 */
   name: string
   bio: string
+  /** 关注者人数；未从服务端取得时为 0 */
   followers: number
-  /** 关注的用户 handle */
-  following: string[]
+  /** 正在关注的人数 */
+  following: number
   location?: string
   website?: string
   /** 社交账号链接（最多 4 个） */
@@ -89,7 +90,7 @@ export interface Author {
   /** 公开邮箱 */
   email?: string
   avatarUrl?: string | null
-  /** 注册序号；演示作者没有 */
+  /** 注册序号 */
   uid?: number
 }
 

@@ -1,6 +1,6 @@
 import { computed, readonly, ref, watch } from 'vue'
 import { DWELL_MS, SUBMIT_MIN_LEVEL, levelOf, type XpKind } from '../../shared/rules'
-import { getAuthor } from '../data/authors'
+import { cachedUser } from './useUsers'
 import { api } from '../utils/api'
 import type { Author } from '../types'
 
@@ -28,7 +28,8 @@ export interface Me {
   createdAt: number
 }
 
-export type PublicUser = Omit<Me, 'showEmail' | 'interests' | 'admin'>
+/** 公开主页资料；关注数只在 /api/users/:handle 中返回 */
+export type PublicUser = Omit<Me, 'showEmail' | 'interests' | 'admin'> & { followers?: number; following?: number }
 
 export type ProfilePatch = Partial<Pick<Me, 'name' | 'bio' | 'email' | 'showEmail' | 'showFavorites' | 'website' | 'socials' | 'location' | 'readme'>>
 
@@ -61,8 +62,8 @@ export function toAuthor(u: PublicUser & { showEmail?: boolean }): Author {
     handle: u.handle,
     name: u.name || u.handle,
     bio: u.bio,
-    followers: 0,
-    following: [],
+    followers: u.followers ?? 0,
+    following: u.following ?? 0,
     location: u.location || undefined,
     website: u.website || undefined,
     socials: u.socials,
@@ -185,14 +186,21 @@ const level = computed(() => levelOf(me.value?.xp ?? 0))
 
 const self = computed(() => (me.value ? toAuthor(me.value) : null))
 
+function authorOf(handle: string): Author {
+  const u = cachedUser(handle)
+  // 本人资料以 /api/me 为准，关注数来自公开资料
+  if (self.value && handle === self.value.handle) return { ...self.value, followers: u?.followers ?? 0, following: u?.following ?? 0 }
+  return u ? toAuthor(u) : { handle, name: handle, bio: '', followers: 0, following: 0 }
+}
+
 export function useAccount() {
   return {
     me: readonly(me),
     ready: readonly(ready),
     id: computed(() => me.value?.handle ?? ''),
     self,
-    /** 当前用户返回真实资料，其余为演示作者 */
-    authorOf: (handle: string) => (self.value && handle === self.value.handle ? self.value : getAuthor(handle)),
+    /** 当前用户返回本人资料；其他人返回已从服务端取得的资料，尚未取得时只有 handle */
+    authorOf,
     refresh,
     level,
     xpToday: readonly(xpToday),

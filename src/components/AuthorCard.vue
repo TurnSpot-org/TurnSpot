@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import UserAvatar from './UserAvatar.vue'
 import AppIcon from './AppIcon.vue'
 import { useFollows } from '../composables/useFollows'
+import { useAccount } from '../composables/useAccount'
 import { useI18n } from '../i18n'
 import { userHref } from '../composables/useRoute'
 import type { Author } from '../types'
@@ -11,16 +12,23 @@ const props = defineProps<{ author: Author; projectCount: number }>()
 const emit = defineEmits<{ showProjects: [] }>()
 
 const { t, formatCompact } = useI18n()
-const { isFollowing, toggleFollow } = useFollows()
+const { isFollowing, isFollowBusy, toggleFollow } = useFollows()
+const { id: myHandle } = useAccount()
 
 const followed = computed(() => isFollowing(props.author.handle))
-const followers = computed(() => props.author.followers + (followed.value ? 1 : 0))
+const isSelf = computed(() => props.author.handle === myHandle.value)
 
 const bump = ref(false)
-function onFollow() {
-  toggleFollow(props.author.handle)
+const failed = ref(false)
+async function onFollow() {
+  failed.value = false
   bump.value = false
   requestAnimationFrame(() => (bump.value = true))
+  try {
+    await toggleFollow(props.author.handle)
+  } catch {
+    failed.value = true
+  }
 }
 </script>
 
@@ -35,15 +43,18 @@ function onFollow() {
     </div>
     <div class="author-footer">
       <div class="author-stats mono">
-        <span>{{ t('followers', { n: formatCompact(followers) }) }}</span>
+        <span>{{ t('followers', { n: formatCompact(author.followers) }) }}</span>
         <span>·</span>
         <button type="button" class="link-btn" @click="emit('showProjects')">{{ t('projectsCount', { n: projectCount }) }}</button>
       </div>
       <button
+          v-if="!isSelf"
           type="button"
           class="btn follow-btn"
           :class="{ 'is-following': followed, bump }"
           :aria-pressed="followed"
+          :disabled="isFollowBusy(author.handle)"
+          :title="failed ? t('followFailed') : undefined"
           @click="onFollow"
           @animationend="bump = false"
         >

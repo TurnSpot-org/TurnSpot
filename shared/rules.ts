@@ -20,13 +20,12 @@ export const DELETE_PHRASE = 'delete my account'
 /** 现行服务条款与隐私政策的版本（生效日期）；注册时记录用户同意的版本 */
 export const TERMS_VERSION = '2026-12-13'
 
-/** 与站点路由、系统功能或演示作者冲突的 ID */
+/** 与站点路由或系统功能冲突的 ID */
 const RESERVED = [
   'about', 'account', 'admin', 'administrator', 'api', 'app', 'auth', 'blog', 'callback', 'dashboard',
   'docs', 'explore', 'help', 'home', 'login', 'logout', 'me', 'new', 'null', 'oauth', 'official',
   'privacy', 'root', 'security', 'settings', 'signin', 'signup', 'staff', 'static', 'status', 'submit',
   'support', 'system', 'terms', 'turnspot', 'undefined', 'uploads', 'user', 'users', 'www',
-  'lin_dev', 'kaito_ai', 'mira_writes', 'pixel_nomad', 'ops_zen',
 ]
 const RESERVED_SET = new Set(RESERVED)
 
