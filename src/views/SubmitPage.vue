@@ -4,12 +4,12 @@ import AppIcon from '../components/AppIcon.vue'
 import ImportForm from '../components/submit/ImportForm.vue'
 import ArticleForm from '../components/submit/ArticleForm.vue'
 import CardPreview from '../components/submit/CardPreview.vue'
-import { HOME_HREF, MY_SUBMISSIONS_HREF, loginHref, newHref, settingsHref, useRoute, type NewKind } from '../composables/useRoute'
+import { HOME_HREF, MY_SUBMISSIONS_HREF, projectHref, loginHref, newHref, settingsHref, useRoute, type NewKind } from '../composables/useRoute'
 import { useAccount } from '../composables/useAccount'
 import { useSubmissions } from '../composables/useSubmissions'
 import { useI18n } from '../i18n'
 import { LEVELS, SUBMIT_MIN_LEVEL } from '../../shared/rules'
-import { parseRepoUrl } from '../utils/github'
+import { apiMessage } from '../utils/apiMessage'
 import { readStorage, writeStorage } from '../utils/storage'
 import type { Project, Submission, SubmissionKind } from '../types'
 import '../styles/markdown.css'
@@ -67,14 +67,25 @@ function viewMine() {
   mineEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function withdraw(s: Submission) {
-  if (window.confirm(t('subWithdrawConfirm'))) remove(s.id)
+const removing = ref<number | null>(null)
+async function withdraw(s: Submission) {
+  if (!window.confirm(t(s.status === 'pending' ? 'subWithdrawConfirm' : 'subDeleteConfirm'))) return
+  removing.value = s.id
+  try {
+    await remove(s.id)
+  } catch (e) {
+    window.alert(apiMessage(e, t))
+  } finally {
+    removing.value = null
+  }
 }
 
-function submissionLabel(s: Submission) {
-  const repo = s.url && parseRepoUrl(s.url)
-  return repo ? `${repo.owner}/${repo.repo}` : `${s.owner}/${s.name}`
-}
+const STATUS = {
+  pending: { label: 'subPending', cls: 'label-attention' },
+  approved: { label: 'subApproved', cls: 'label-success' },
+  rejected: { label: 'subRejected', cls: 'label-danger' },
+  removed: { label: 'subRemoved', cls: 'label-danger' },
+} as const
 
 const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSourceRepo' | 'subSourceArticle' }[] = [
   { id: 'repo', icon: 'repo', label: 'subSourceRepo' },
@@ -140,17 +151,26 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
           <AppIcon :name="s.kind === 'post' ? 'file-text' : 'repo'" class="muted sub-row-icon" />
           <div class="sub-row-main">
             <div class="sub-row-title">
-              <strong>{{ s.title }}</strong>
-              <span class="label label-attention">{{ t('subPending') }}</span>
+              <a v-if="s.status === 'approved'" :href="projectHref(s.id)" class="sub-row-link"><strong>{{ s.title }}</strong></a>
+              <strong v-else>{{ s.title }}</strong>
+              <span class="label" :class="STATUS[s.status].cls">{{ t(STATUS[s.status].label) }}</span>
             </div>
             <div class="sub-row-meta">
-              <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer" class="mono">{{ submissionLabel(s) }}</a>
-              <span v-else class="mono">{{ s.owner }}/{{ s.name }}</span>
+              <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer" class="mono">{{ s.owner }}/{{ s.name }}</a>
               <span>{{ s.category }}</span>
               <time :datetime="s.createdAt" :title="new Date(s.createdAt).toLocaleString()">{{ formatRelative(s.createdAt) }}</time>
             </div>
+            <p v-if="s.status === 'rejected' || s.status === 'removed'" class="sub-row-note">
+              <strong>{{ t(s.status === 'removed' ? 'subRemoveNote' : 'subRejectNote') }}</strong>{{ s.reviewNote || t('subRejectNoNote') }}
+            </p>
           </div>
-          <button type="button" class="btn btn-sm btn-danger-outline" @click="withdraw(s)">{{ t('subWithdraw') }}</button>
+          <button
+            v-if="s.status === 'pending' || s.status === 'rejected'"
+            type="button"
+            class="btn btn-sm btn-danger-outline"
+            :disabled="removing === s.id"
+            @click="withdraw(s)"
+          >{{ s.status === 'pending' ? t('subWithdraw') : t('delete') }}</button>
         </li>
       </TransitionGroup>
       <p v-else class="my-submissions-empty">{{ t('subMineEmpty') }}</p>

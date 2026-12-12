@@ -19,6 +19,21 @@ export function apiMessage(e: unknown, t: (key: MessageKey) => string): string {
       return t('errTooLarge')
     case 'unsupported_media':
       return t('subErrImageType')
+    case 'level_required':
+      return t('subErrLevel')
+    case 'repo_not_found':
+      return t('subErrNotFound')
+    case 'repo_owner':
+    case 'repo_org_member':
+      return t('subErrOwnerServer')
+    case 'repo_pending':
+      return t('subErrSubmitted')
+    case 'repo_cooldown':
+      return t('subErrCooldownSoon')
+    case 'github_unavailable':
+      return t('subErrGithubDown')
+    case 'conflict':
+      return t('errConflict')
     default:
       return t('errGeneric')
   }

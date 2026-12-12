@@ -27,3 +27,6 @@ export function resolveLocalImages(html: string): string {
 }
 
 export const hasLocalImages = (text: string) => /\]\(local:img-[a-z0-9]+\)/.test(text)
+
+/** 本地图片对应的 blob URL；刷新页面后会丢失 */
+export const localImageUrl = (id: string) => images.get(id)

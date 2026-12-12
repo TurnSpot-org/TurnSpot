@@ -18,7 +18,7 @@ export const MAX_INTERESTS = 10
 export const DELETE_PHRASE = 'delete my account'
 
 /** 现行服务条款与隐私政策的版本（生效日期）；注册时记录用户同意的版本 */
-export const TERMS_VERSION = '2026-12-10'
+export const TERMS_VERSION = '2026-12-13'
 
 /** 与站点路由、系统功能或演示作者冲突的 ID */
 const RESERVED = [
@@ -55,6 +55,10 @@ export const LEVELS = [
 ] as const
 export const SUBMIT_MIN_LEVEL = 1
 
+/** 早期用户：UID（注册序号）不超过此值的账号开局即获得 LV1 所需经验 */
+export const EARLY_UID_MAX = 1500
+export const EARLY_XP = LEVELS[1].xp
+
 /** 每类行为每天最多计一次 */
 export const XP_REWARDS = { login: 1, dwell: 2, read: 1, comment: 1, project: 3, article: 3 } as const
 export type XpKind = keyof typeof XP_REWARDS
@@ -71,9 +75,29 @@ export function levelOf(xp: number): number {
 /** 经验按北京时间（UTC+8）的自然日计算 */
 export const xpDay = (t: number) => new Date(t + 8 * 3600_000).toISOString().slice(0, 10)
 
+/** 某仓库上次过审后，按投稿人当前等级计算的可再次投稿时间（UTC 按月累加） */
+export function cooldownUntil(approvedAt: number, level: number): number {
+  const months = LEVELS[Math.min(level, LEVELS.length - 1)].cooldownMonths ?? LEVELS[1].cooldownMonths
+  const d = new Date(approvedAt)
+  d.setUTCMonth(d.getUTCMonth() + months)
+  return d.getTime()
+}
+
+/** 投稿字段上限 */
+export const SUBMIT_LIMITS = {
+  title: 60,
+  description: 200,
+  body: 60_000,
+  tags: 4,
+  reviewNote: 500,
+} as const
+/** 投稿图片单张上限（MB） */
+export const IMAGE_MAX_MB = 10
+
 export const EMAIL_RE =/^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** 服务端返回的错误码 */
 export type ApiErrorCode =
   | 'invalid' | 'unauthorized' | 'forbidden' | 'not_found' | 'rate_limited' | 'too_large' | 'unsupported_media'
   | 'handle_taken' | 'handle_invalid' | 'handle_same' | 'already_signed_in' | 'confirm_mismatch' | 'internal'
+  | 'level_required' | 'repo_not_found' | 'repo_owner' | 'repo_org_member' | 'repo_pending' | 'repo_cooldown' | 'github_unavailable' | 'conflict'

@@ -6,6 +6,9 @@ export function formatLocalDate(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
+/** ISO 时间 → 本地日期 YYYY-MM-DD */
+export const localDay = (iso: string) => formatLocalDate(new Date(iso))
+
 export function daysAgoStr(days: number): string {
   const d = new Date()
   d.setDate(d.getDate() - days)

@@ -1,52 +1,90 @@
-import { computed, ref } from 'vue'
-import { readStorage, writeStorage } from '../utils/storage'
-import type { InboxItem, Submission } from '../types'
-import { newHref } from './useRoute'
+import { computed, ref, watch } from 'vue'
+import { api } from '../utils/api'
+import type { InboxItem } from '../types'
+import { useAccount } from './useAccount'
 
-/** 收件箱（纯前端：保存在 localStorage，最多保留 50 条） */
-const KEY = 'ts:inbox'
-const MAX = 50
-const items = ref<InboxItem[]>(readStorage<InboxItem[]>(KEY, []))
-const save = () => writeStorage(KEY, items.value)
+/** 收件箱（服务端保存，最多返回最近 50 条） */
+type Inbox = { unread: number; items: InboxItem[] }
 
-export function notifySubmitted(s: Submission) {
-  items.value = [
-    {
-      id: `n-${s.id}`,
-      kind: 'submitted' as const,
-      submissionId: s.id,
-      submissionKind: s.kind,
-      title: s.title,
-      href: newHref(s.kind === 'post' ? 'article' : 'project'),
-      createdAt: s.createdAt,
-      read: false,
-    },
-    ...items.value,
-  ].slice(0, MAX)
-  save()
+const items = ref<InboxItem[]>([])
+const unread = ref(0)
+let seq = 0
+const POLL_MS = 2 * 60_000
+
+try {
+  localStorage.removeItem('ts:inbox') // 旧版纯前端数据
+} catch {
+  /* 隐私模式等 */
 }
 
-/** 投稿撤回后，对应通知一并移除 */
-export function dropForSubmission(submissionId: string) {
-  items.value = items.value.filter((n) => n.submissionId !== submissionId)
-  save()
+function apply(r: Inbox) {
+  items.value = r.items
+  unread.value = r.unread
+}
+
+export async function loadInbox() {
+  if (!useAccount().me.value) return
+  const my = ++seq
+  try {
+    const r = await api<Inbox>('GET', '/api/me/notifications')
+    if (my === seq) apply(r)
+  } catch {
+    /* 下次轮询再试 */
+  }
+}
+
+let timer = 0
+function startPolling() {
+  if (timer) return
+  timer = window.setInterval(() => {
+    if (!document.hidden) void loadInbox()
+  }, POLL_MS)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void loadInbox()
+  })
+}
+
+const { me } = useAccount()
+watch(
+  () => me.value?.handle,
+  (handle) => {
+    seq++
+    items.value = []
+    unread.value = 0
+    if (handle) {
+      void loadInbox()
+      startPolling()
+    }
+  },
+  { immediate: true },
+)
+
+async function mark(ids?: number[]) {
+  const my = ++seq
+  apply(await api<Inbox>('POST', '/api/me/notifications/read', { json: ids ? { ids } : {} }).then((r) => (my === seq ? r : { items: items.value, unread: unread.value })))
 }
 
 export function useInbox() {
   return {
     items,
-    unread: computed(() => items.value.filter((n) => !n.read).length),
-    markRead(id: string) {
-      items.value = items.value.map((n) => (n.id === id ? { ...n, read: true } : n))
-      save()
+    unread: computed(() => unread.value),
+    markRead(id: number) {
+      const n = items.value.find((x) => x.id === id)
+      if (!n || n.read) return
+      n.read = true
+      unread.value = Math.max(0, unread.value - 1)
+      void mark([id]).catch(() => {})
     },
     markAllRead() {
       items.value = items.value.map((n) => ({ ...n, read: true }))
-      save()
+      unread.value = 0
+      void mark().catch(() => {})
     },
-    remove(id: string) {
-      items.value = items.value.filter((n) => n.id !== id)
-      save()
+    remove(id: number) {
+      const n = items.value.find((x) => x.id === id)
+      items.value = items.value.filter((x) => x.id !== id)
+      if (n && !n.read) unread.value = Math.max(0, unread.value - 1)
+      void api('DELETE', `/api/me/notifications/${id}`).catch(() => loadInbox())
     },
   }
 }

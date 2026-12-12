@@ -1,6 +1,11 @@
 import { ALL_TAG, DEFAULT_TAGS, TAG_GROUPS } from '../../data/tags'
 import type { RepoInfo } from '../../utils/github'
 import type { TagItem } from '../../types'
+import type { MessageKey } from '../../i18n'
+import { SUBMIT_LIMITS } from '../../../shared/rules'
+import { ApiError } from '../../utils/api'
+import { apiMessage } from '../../utils/apiMessage'
+import { LocalImageLost } from '../../composables/useSubmissions'
 
 export type SelectOption = Pick<TagItem, 'id' | 'icon' | 'group' | 'color' | 'keywords'>
 
@@ -15,9 +20,25 @@ export function stripArticle(f: { category: string; tags: string[] }) {
   if (f.category === ARTICLE_TAG) f.category = ''
   if (f.tags.includes(ARTICLE_TAG)) f.tags = f.tags.filter((x) => x !== ARTICLE_TAG)
 }
-export const MAX_TAGS = 4
-export const TITLE_MAX = 60
-export const DESC_MAX = 200
+export const MAX_TAGS = SUBMIT_LIMITS.tags
+export const TITLE_MAX = SUBMIT_LIMITS.title
+export const DESC_MAX = SUBMIT_LIMITS.description
+
+/** 组织成员页：在这里把自己的成员身份设为 Public */
+export const orgPeopleUrl = (org: string, login: string) =>
+  `https://github.com/orgs/${encodeURIComponent(org)}/people?query=${encodeURIComponent(login)}`
+
+/** 投稿失败的提示文案 */
+export function submitErrorText(e: unknown, t: (key: MessageKey, params?: Record<string, string | number>) => string, lang: string): string {
+  if (e instanceof LocalImageLost) return t('subErrImageLost')
+  if (e instanceof ApiError && e.code === 'repo_cooldown' && e.fields.availableAt) {
+    const date = new Date(e.fields.availableAt).toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' })
+    return t('subErrCooldown', { date })
+  }
+  if (e instanceof ApiError && e.code === 'repo_org_member' && e.fields.org) return t('subErrOrgMember', { org: e.fields.org })
+  if (e instanceof ApiError && e.code === 'invalid' && e.fields.body === 'too_long') return t('subErrBodyLong')
+  return apiMessage(e, t)
+}
 
 /**
  * 根据仓库 topics 与主语言推荐社区标签：

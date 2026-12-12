@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ProjectCover from './ProjectCover.vue'
 import { useI18n } from '../i18n'
-import { daysAgoStr } from '../utils/date'
+import { localDay } from '../utils/date'
 import { projectHref, userHref } from '../composables/useRoute'
 import type { Project, RankKey } from '../types'
 
@@ -11,15 +11,14 @@ const props = defineProps<{
   project: Project
   index: number
   rank: RankKey
-  starred: boolean
 }>()
-const emit = defineEmits<{ toggleStar: [id: number]; pickTag: [tag: string] }>()
+const emit = defineEmits<{ pickTag: [tag: string] }>()
 
 const { t, formatCompact } = useI18n()
 
 const displayRank = computed(() => `#${String(props.index + 1).padStart(2, '0')}`)
-const date = computed(() => daysAgoStr(props.project.daysAgo))
-const stars = computed(() => props.project.stars + (props.starred ? 1 : 0))
+const date = computed(() => localDay(props.project.publishedAt))
+
 
 /** 将 `code` 片段拆出，避免使用 v-html */
 const outlineParts = computed(() =>
@@ -37,12 +36,6 @@ const gainText = computed(() => {
 // 自定义封面加载失败时回退到内置封面
 const failedImage = ref<string>()
 
-const popping = ref(false)
-function onStar() {
-  emit('toggleStar', props.project.id)
-  popping.value = false
-  requestAnimationFrame(() => (popping.value = true))
-}
 </script>
 
 <template>
@@ -89,23 +82,17 @@ function onStar() {
 
       <div class="card-meta">
         <div class="meta-left">
-          <a :href="userHref(project.owner)" class="meta-item meta-user">@{{ project.owner }}</a>
+          <a :href="userHref(project.author)" class="meta-item meta-user">@{{ project.author }}</a>
           <span v-if="project.language.name" class="meta-item">
             <span class="lang-dot" :style="{ background: project.language.color }" />{{ project.language.name }}
           </span>
-          <button
-            type="button"
-            class="star-btn"
-            :class="{ pop: popping }"
-            :aria-pressed="starred"
-            :title="starred ? t('starred') : t('star')"
-            @click="onStar"
-            @animationend="popping = false"
-          >
-            <AppIcon name="star" />
-            <span class="count">{{ formatCompact(stars) }}</span>
-          </button>
-          <span class="meta-item"><AppIcon name="git-fork" size="sm" />{{ project.forks }}</span>
+          <span v-if="project.url" class="meta-item meta-stars" :title="t('githubStars')">
+            <AppIcon name="star" size="sm" /><span class="count">{{ formatCompact(project.stars) }}</span>
+          </span>
+          <span v-else class="meta-item meta-stars" :title="t('favoritesCount')">
+            <AppIcon name="bookmark" size="sm" /><span class="count">{{ formatCompact(project.favorites) }}</span>
+          </span>
+          <span v-if="project.url" class="meta-item"><AppIcon name="git-fork" size="sm" />{{ project.forks }}</span>
           <span v-if="gainText" class="meta-item meta-gain">★ {{ gainText }}</span>
           <span v-else class="meta-item meta-date mono">{{ date }}</span>
         </div>

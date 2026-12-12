@@ -270,7 +270,10 @@ a:hover { text-decoration: underline; }
 .inbox-context { font-size: 11px; color: var(--fg-muted); }
 .inbox-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-item.is-unread .inbox-title { font-weight: 600; }
-.inbox-reason { font-size: 12px; color: var(--fg-muted); }
+.inbox-reason { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg-muted); }
+.inbox-reason.is-approved { color: var(--success); }
+.inbox-reason.is-rejected, .inbox-reason.is-removed { color: var(--danger); }
+.inbox-note { display: -webkit-box; margin-top: 2px; font-size: 12px; color: var(--fg-muted); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .inbox-dot { flex-shrink: 0; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent-emphasis); }
 .inbox-empty {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -545,6 +548,8 @@ a:hover { text-decoration: underline; }
 
 /* ---------- Cards ---------- */
 .card-list { position: relative; display: flex; flex-direction: column; gap: 16px; }
+.card-list.is-loading { min-height: 240px; border-radius: var(--radius-lg); background: var(--bg-subtle); animation: cardLoading 1.2s ease-in-out infinite; }
+@keyframes cardLoading { 50% { opacity: 0.55; } }
 .card {
   position: relative;
   display: flex; flex-direction: column;
@@ -627,21 +632,8 @@ a:hover { text-decoration: underline; }
 .meta-gain { color: var(--success); font-family: var(--mono); }
 .meta-views { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); white-space: nowrap; line-height: 1; }
 
-.star-btn {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 0 8px; height: 24px; line-height: 1;
-  font-size: 12px; font-weight: 500; color: var(--fg);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-}
-.star-btn:hover { background: var(--bg-hover); }
-.star-btn .ic { width: 14px; height: 14px; color: var(--fg-muted); transition: color 0.15s; }
-.star-btn .count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.star-btn .count, .meta-views .count { position: relative; top: 1px; }
-.star-btn[aria-pressed="true"] .ic { color: var(--attention-emphasis); fill: var(--attention-emphasis); }
-.star-btn.pop .ic { animation: starPop 0.45s var(--ease); }
+.meta-stars .count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.meta-stars .count, .meta-views .count { position: relative; top: 1px; }
 
 /* ---------- Covers（GitHub 配色的展位封面） ---------- */
 .cover-img { display: block; width: 100%; height: 100%; object-fit: cover; }

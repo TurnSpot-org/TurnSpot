@@ -5,15 +5,17 @@ import UserAvatar from '../components/UserAvatar.vue'
 import ArticleToc from '../components/ArticleToc.vue'
 import AuthorCard from '../components/AuthorCard.vue'
 import RelatedProjects from '../components/RelatedProjects.vue'
-import { PROJECTS } from '../data/projects'
-import { getAuthor } from '../data/authors'
-import { loadArticle } from '../data/articles'
+import { hasAuthor } from '../data/authors'
+import { fetchProject, isArticle, recordView, useProjects } from '../composables/useProjects'
 import { HOME_HREF } from '../composables/useRoute'
-import { useStars } from '../composables/useStars'
-import { useAccount } from '../composables/useAccount'
+import { useFavorites } from '../composables/useFavorites'
+import { toAuthor, useAccount, type PublicUser } from '../composables/useAccount'
 import { READ_MS } from '../../shared/rules'
 import { useI18n } from '../i18n'
-import { daysAgoStr } from '../utils/date'
+import { localDay } from '../utils/date'
+import { api } from '../utils/api'
+import { apiMessage } from '../utils/apiMessage'
+import type { Author, Project, ProjectDetail } from '../types'
 import { renderMarkdown, type TocItem } from '../utils/markdown'
 import '../styles/markdown.css'
 import '../styles/article.css'
@@ -25,12 +27,17 @@ const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ pickTag: [tag: string]; search: [query: string] }>()
 
 const { t, formatCompact } = useI18n()
-const { isStarred, toggleStar } = useStars()
+const { isFavorited, isBusy, toggleFavorite, favoritesOf } = useFavorites()
 
-const project = computed(() => PROJECTS.find((p) => p.id === props.id))
+const { projects, findProject } = useProjects()
+const detail = ref<ProjectDetail | null>(null)
+/** notfound：不存在、未发布或已下架 */
+const loadState = ref<'loading' | 'ready' | 'notfound' | 'error'>('loading')
+// 列表已加载时先用列表数据渲染头部，正文到达后替换
+const project = computed<Project | undefined>(() => detail.value ?? (loadState.value === 'notfound' ? undefined : findProject(props.id)))
 
 // 停留超过 10 秒记为阅读
-const { earn } = useAccount()
+const { earn, authorOf, id: myHandle } = useAccount()
 watch(
   () => project.value?.id,
   (id, _, onCleanup) => {
@@ -40,17 +47,32 @@ watch(
   },
   { immediate: true },
 )
-const author = computed(() => (project.value ? getAuthor(project.value.owner) : null))
-const authorProjectCount = computed(() => PROJECTS.filter((p) => p.owner === project.value?.owner).length)
+// 演示作者与本人用本地资料，其余向服务端查询
+const remoteAuthor = ref<Author | null>(null)
+watch(
+  () => project.value?.author,
+  (handle) => {
+    remoteAuthor.value = null
+    if (!handle || hasAuthor(handle) || handle === myHandle.value) return
+    api<{ user: PublicUser }>('GET', `/api/users/${encodeURIComponent(handle)}`)
+      .then((r) => {
+        if (project.value?.author === handle) remoteAuthor.value = toAuthor(r.user)
+      })
+      .catch(() => {})
+  },
+  { immediate: true },
+)
+const author = computed(() => (project.value ? (remoteAuthor.value ?? authorOf(project.value.author)) : null))
+const authorProjectCount = computed(() => projects.value.filter((p) => p.author === project.value?.author).length)
 
 /** 相关推荐：同分类 + 共同标签加权 */
 const related = computed(() => {
   const cur = project.value
   if (!cur) return []
-  return PROJECTS.filter((p) => p.id !== cur.id)
+  return projects.value.filter((p) => p.id !== cur.id)
     .map((p) => ({
       p,
-      score: (p.category === cur.category ? 3 : 0) + p.tags.filter((tag) => cur.tags.includes(tag)).length * 2 + (p.owner === cur.owner ? 1 : 0),
+      score: (p.category === cur.category ? 3 : 0) + p.tags.filter((tag) => cur.tags.includes(tag)).length * 2 + (p.author === cur.author ? 1 : 0),
     }))
     .sort((a, b) => b.score - a.score || b.p.stars - a.p.stars)
     .map((x) => x.p)
@@ -67,17 +89,22 @@ const outlineParts = computed(() =>
   (project.value?.outline ?? '').split('`').map((text, i) => ({ text, code: i % 2 === 1 })),
 )
 
-// ---------- Star ----------
-const starred = computed(() => !!project.value && isStarred(project.value.id))
-const starCount = computed(() => (project.value?.stars ?? 0) + (starred.value ? 1 : 0))
+// ---------- 站内收藏 ----------
+const favorited = computed(() => !!project.value && isFavorited(project.value.id))
+const favoriteCount = computed(() => (project.value ? favoritesOf(project.value) : 0))
 const popping = ref(false)
-function onStar() {
+const favoriteError = ref('')
+async function onFavorite() {
   if (!project.value) return
-  toggleStar(project.value.id)
+  favoriteError.value = ''
   popping.value = false
   requestAnimationFrame(() => (popping.value = true))
+  try {
+    await toggleFavorite(project.value)
+  } catch (e) {
+    favoriteError.value = apiMessage(e, t)
+  }
 }
-const visitUrl = computed(() => (project.value ? `https://github.com/${project.value.owner}/${project.value.name}` : '#'))
 
 // ---------- 目录高亮 + 阅读进度 ----------
 const activeId = ref('')
@@ -138,10 +165,29 @@ onMounted(async () => {
     showComments.value = true
   }
 
-  const p = project.value
-  if (!p) return
-  const src = await loadArticle(p.name)
-  if (src == null) {
+  await load()
+})
+
+async function load() {
+  loadState.value = 'loading'
+  let d: ProjectDetail | null
+  try {
+    d = await fetchProject(props.id)
+  } catch {
+    loadState.value = 'error'
+    return
+  }
+  if (!d) {
+    loadState.value = 'notfound'
+    return
+  }
+  detail.value = d
+  loadState.value = 'ready'
+  void recordView(d.id).then((views) => {
+    if (views !== null && detail.value) detail.value.views = views
+  })
+  const src = d.body
+  if (!src.trim()) {
     status.value = 'missing'
     return
   }
@@ -153,7 +199,7 @@ onMounted(async () => {
   status.value = 'ready'
   await nextTick()
   measure()
-})
+}
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
@@ -164,7 +210,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="!project" class="article-layout">
+  <div v-if="!project && loadState === 'error'" class="article-layout">
+    <div class="empty-state article-missing">
+      <div class="empty-icon"><AppIcon name="alert" /></div>
+      <p class="empty-title">{{ t('projectLoadError') }}</p>
+      <button type="button" class="btn" @click="load">{{ t('retry') }}</button>
+    </div>
+  </div>
+
+  <div v-else-if="!project && loadState === 'loading'" class="article-layout" aria-busy="true">
+    <div class="article-main">
+      <div class="box article-card md-skeleton article-loading"><span v-for="w in [40, 92, 100, 78]" :key="w" :style="{ width: `${w}%` }" /></div>
+    </div>
+  </div>
+
+  <div v-else-if="!project" class="article-layout">
     <div class="empty-state article-missing">
       <div class="empty-icon"><AppIcon name="inbox" /></div>
       <p class="empty-title">{{ t('projectNotFound') }}</p>
@@ -189,16 +249,22 @@ onBeforeUnmount(() => {
     <div class="article-main">
       <a :href="HOME_HREF" class="back-link back-link-inline"><AppIcon name="arrow-left" size="sm" />{{ t('backToList') }}</a>
 
+      <div v-if="favoriteError" class="flash flash-danger article-flash" role="alert">
+        <AppIcon name="alert" size="sm" />
+        <span class="grow">{{ favoriteError }}</span>
+        <button type="button" class="flash-close" :aria-label="t('close')" @click="favoriteError = ''"><AppIcon name="x" size="sm" /></button>
+      </div>
+
       <article class="box article-card">
         <header class="article-head">
           <div class="article-bar">
             <span class="article-repo">
-              <AppIcon name="repo" class="muted" />
+              <AppIcon :name="isArticle(project) ? 'file-text' : 'repo'" class="muted" />
               <span class="truncate"><span class="owner">{{ project.owner }} / </span><strong>{{ project.name }}</strong></span>
               <span class="label">{{ project.category }}</span>
             </span>
             <div class="article-actions">
-              <a class="btn btn-primary" :href="visitUrl" target="_blank" rel="noopener noreferrer">
+              <a v-if="project.url" class="btn btn-primary" :href="project.url" target="_blank" rel="noopener noreferrer">
                 <AppIcon name="external-link" size="sm" />{{ t('visit') }}
               </a>
               <div class="btn-group">
@@ -206,13 +272,15 @@ onBeforeUnmount(() => {
                   type="button"
                   class="btn star-toggle"
                   :class="{ pop: popping }"
-                  :aria-pressed="starred"
-                  @click="onStar"
+                  :aria-pressed="favorited"
+                  :title="favorited ? t('favoritedTitle') : t('favoriteTitle')"
+                  :disabled="isBusy(project.id)"
+                  @click="onFavorite"
                   @animationend="popping = false"
                 >
-                  <AppIcon name="star" size="sm" />{{ starred ? t('starred') : t('star') }}
+                  <AppIcon name="bookmark" size="sm" />{{ favorited ? t('favorited') : t('favorite') }}
                 </button>
-                <span class="btn btn-count mono"><span class="article-count-text">{{ formatCompact(starCount) }}</span></span>
+                <span class="btn btn-count mono"><span class="article-count-text">{{ formatCompact(favoriteCount) }}</span></span>
               </div>
             </div>
           </div>
@@ -220,13 +288,14 @@ onBeforeUnmount(() => {
           <h1 class="article-title">{{ project.title }}</h1>
 
           <div class="article-meta">
-            <button type="button" class="meta-item meta-user" @click="emit('search', `author:@${project.owner}`)">
-              <UserAvatar :handle="project.owner" :size="20" />@{{ project.owner }}
+            <button type="button" class="meta-item meta-user" @click="emit('search', `author:@${project.author}`)">
+              <UserAvatar :handle="project.author" :src="author?.avatarUrl" :size="20" />@{{ project.author }}
             </button>
-            <span class="meta-item"><AppIcon name="calendar" size="sm" /><span class="mono">{{ daysAgoStr(project.daysAgo) }}</span></span>
+            <span class="meta-item"><AppIcon name="calendar" size="sm" /><time class="mono" :datetime="project.publishedAt">{{ localDay(project.publishedAt) }}</time></span>
             <span v-if="readMinutes" class="meta-item"><AppIcon name="clock" size="sm" />{{ t('readingTime', { n: readMinutes }) }}</span>
-            <span class="meta-item"><span class="lang-dot" :style="{ background: project.language.color }" />{{ project.language.name }}</span>
-            <span class="meta-item"><AppIcon name="git-fork" size="sm" />{{ project.forks }}</span>
+            <span v-if="project.language.name" class="meta-item"><span class="lang-dot" :style="{ background: project.language.color }" />{{ project.language.name }}</span>
+            <span v-if="project.url" class="meta-item" :title="t('githubStars')"><AppIcon name="star" size="sm" /><span class="mono">{{ formatCompact(project.stars) }}</span></span>
+            <span v-if="project.url" class="meta-item"><AppIcon name="git-fork" size="sm" />{{ project.forks }}</span>
             <span class="meta-item"><AppIcon name="eye" size="sm" /><span class="mono article-count-text">{{ formatCompact(project.views) }}</span></span>
           </div>
 
@@ -249,7 +318,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div ref="bodyEl" class="article-body">
-          <div v-if="status === 'loading'" class="md-skeleton" :aria-label="t('loadingArticle')">
+          <div v-if="status === 'loading' || loadState === 'loading'" class="md-skeleton" :aria-label="t('loadingArticle')">
             <span v-for="w in [92, 100, 78, 96, 64]" :key="w" :style="{ width: `${w}%` }" />
           </div>
           <!-- markdown-it 已禁用原始 HTML，输出可安全渲染 -->
@@ -282,7 +351,7 @@ onBeforeUnmount(() => {
         v-if="author"
         :author="author"
         :project-count="authorProjectCount"
-        @show-projects="emit('search', `author:@${project.owner}`)"
+        @show-projects="emit('search', `author:@${project.author}`)"
       />
       <RelatedProjects :projects="related" />
     </aside>

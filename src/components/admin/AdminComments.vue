@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import UserAvatar from '../UserAvatar.vue'
 import AdminPager from './AdminPager.vue'
-import { PROJECTS } from '../../data/projects'
 import { adminHref, projectHref, useRoute, userHref } from '../../composables/useRoute'
 import { useI18n } from '../../i18n'
 import { api } from '../../utils/api'
@@ -14,6 +13,8 @@ import type { Device } from '../../../shared/geo'
 interface AdminComment {
   id: number
   projectId: number
+  /** 已撤回的投稿为 null */
+  projectTitle: string | null
   parentId: number | null
   body: string
   createdAt: string
@@ -61,7 +62,6 @@ watch([q, user, page], load, { immediate: true })
 const pageHref = (p: number) => adminHref('comments', { q: q.value, user: user.value, page: p > 1 ? String(p) : '' })
 const search = () => navigate(adminHref('comments', { q: input.value.trim(), user: user.value }))
 
-const projectTitle = (id: number) => PROJECTS.find((p) => p.id === id)?.title ?? `#${id}`
 const place = (c: AdminComment) => geoName(c.geo, lang.value) || t('geoUnknown')
 
 const busy = ref<number | null>(null)
@@ -116,7 +116,7 @@ async function remove(c: AdminComment) {
           </div>
           <p class="admin-comment-body">{{ c.body }}</p>
           <div class="admin-meta muted">
-            <a :href="projectHref(c.projectId)" class="truncate"><AppIcon name="repo" size="sm" />{{ projectTitle(c.projectId) }}</a>
+            <a :href="projectHref(c.projectId)" class="truncate"><AppIcon name="repo" size="sm" />{{ c.projectTitle ?? `#${c.projectId}` }}</a>
             <a v-if="!user" :href="adminHref('comments', { user: c.author.handle })">{{ t('adminOnlyUser') }}</a>
             <span><AppIcon name="map-pin" size="sm" />{{ place(c) }}</span>
             <span v-if="c.device"><AppIcon :name="DEVICE_INFO[c.device].icon" size="sm" />{{ DEVICE_INFO[c.device].label }}</span>

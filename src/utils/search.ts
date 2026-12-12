@@ -38,12 +38,12 @@ export function parseQuery(raw: string): ParsedQuery {
 }
 
 const haystack = (p: Project) =>
-  [p.owner, p.name, p.title, p.outline, p.category, ...p.tags].join(' ').toLowerCase()
+  [p.author, p.owner, p.name, p.title, p.outline, p.category, ...p.tags].join(' ').toLowerCase()
 
 export function matchProject(p: Project, q: ParsedQuery): boolean {
   const tagList = [p.category, ...p.tags].map((t) => t.toLowerCase())
   if (!q.tags.every((t) => tagList.some((x) => x.includes(t)))) return false
-  if (!q.authors.every((a) => p.owner.toLowerCase().includes(a))) return false
+  if (!q.authors.every((a) => p.author.toLowerCase().includes(a))) return false
   if (!q.langs.every((l) => p.language.name.toLowerCase().includes(l))) return false
   if (q.minStars != null && p.stars < q.minStars) return false
   if (q.maxStars != null && p.stars > q.maxStars) return false

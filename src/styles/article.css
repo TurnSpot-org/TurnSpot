@@ -261,3 +261,9 @@
 .related-meta { display: flex; gap: 12px; margin-top: 2px; font-size: 11px; color: var(--fg-muted); }
 .related-meta .ic { width: 12px; height: 12px; }
 .related-meta .lang-dot { width: 8px; height: 8px; }
+.article-loading { padding: 24px; }
+
+/* 收藏失败提示 */
+.article-flash { align-items: center; margin-bottom: 16px; padding: 12px 16px; }
+.article-flash > .ic { margin-top: 0; }
+.article-flash .grow { flex: 1; }

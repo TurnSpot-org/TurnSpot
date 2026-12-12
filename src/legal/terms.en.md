@@ -19,7 +19,7 @@ Welcome to TurnSpot ("the site"). By using the site you agree to these terms.
 When using the site you must not:
 
 - post illegal, infringing, harassing, hateful, sexual or violent content;
-- post spam or advertising, or mass-register accounts or inflate likes or comments;
+- post spam or advertising, or mass-register accounts or inflate likes, saves or comments;
 - impersonate others or publish other people's private information;
 - interfere with the site, including bypassing rate limits, attacking, scraping or abusing the API;
 - upload malicious code or files disguised as images.

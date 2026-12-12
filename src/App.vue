@@ -8,16 +8,15 @@ import DateRangeBar from './components/DateRangeBar.vue'
 import ProjectCard from './components/ProjectCard.vue'
 import SearchDialog from './components/SearchDialog.vue'
 import CookieNotice from './components/CookieNotice.vue'
-import { PROJECTS } from './data/projects'
+import { useProjects } from './composables/useProjects'
 import { useAccount } from './composables/useAccount'
 import { ALL_TAG } from './data/tags'
 import { useI18n } from './i18n'
 import { useTagPrefs } from './composables/useTagPrefs'
-import { daysAgoStr } from './utils/date'
+import { daysAgoStr, localDay } from './utils/date'
 import { filterByQuery } from './utils/search'
 import { HOME_HREF, legalHref, useRoute } from './composables/useRoute'
 import { CONTACT_URL, REPO_URL } from './site'
-import { useStars } from './composables/useStars'
 import type { Project, RankKey } from './types'
 
 // 页面懒加载
@@ -33,6 +32,7 @@ const AdminPage   = defineAsyncComponent(() => import('./views/AdminPage.vue'))
 const { t } = useI18n()
 const { route, query: routeQuery, path: routePath, navigate, replace } = useRoute()
 const { tags, move, toggle, reset: resetTags } = useTagPrefs()
+const { projects, status: projectsStatus, reload: reloadProjects, findProject } = useProjects()
 
 // ---------- 筛选状态（日期默认今天 → 今天） ----------
 const label = ref(ALL_TAG)
@@ -66,7 +66,6 @@ watch(tags, (list) => {
 }, { deep: true })
 
 // ---------- Star（本地持久化） ----------
-const { starred, toggleStar } = useStars()
 
 // ---------- 路由：进入文章页置顶，返回首页恢复列表滚动位置 ----------
 const isHome    = computed(() => route.value.name === 'home')
@@ -118,9 +117,9 @@ function goHomeTop() {
 }
 
 watch(
-  [articleId, newKind, () => profile.value?.handle, settings, isLogin, signupStep, legalDoc, adminSection, () => t('brandSub')],
-  ([id, kind, handle, section, login, signup, legal, adminSec]) => {
-    const p = id ? PROJECTS.find((x) => x.id === id) : undefined
+  [articleId, () => (articleId.value ? findProject(articleId.value)?.title : ''), newKind, () => profile.value?.handle, settings, isLogin, signupStep, legalDoc, adminSection, () => t('brandSub')],
+  ([id, , kind, handle, section, login, signup, legal, adminSec]) => {
+    const p = id ? findProject(id) : undefined
     const name = handle ? authorOf(handle).name : ''
     document.title = p
       ? `${p.title} · ${p.owner}/${p.name} · TurnSpot`
@@ -148,8 +147,8 @@ const inLabel = (p: Project, tag: string) => tag === ALL_TAG || p.category === t
 
 /** 日期 + 搜索过滤后的集合（用于侧栏计数） */
 const baseFiltered = computed(() => {
-  const inRange = PROJECTS.filter((p) => {
-    const d = daysAgoStr(p.daysAgo)
+  const inRange = projects.value.filter((p) => {
+    const d = localDay(p.publishedAt)
     return (!startDate.value || d >= startDate.value) && (!endDate.value || d <= endDate.value)
   })
   return filterByQuery(inRange, query.value)
@@ -295,14 +294,18 @@ const year = new Date().getFullYear()
           :project="p"
           :index="i"
           :rank="rank ?? 'total'"
-          :starred="starred.has(p.id)"
           :style="{ animationDelay: `${Math.min(i * 45, 225)}ms` }"
-          @toggle-star="toggleStar"
           @pick-tag="pickTag"
         />
       </TransitionGroup>
 
-      <div v-if="!visible.length" class="empty-state">
+      <div v-if="projectsStatus === 'error' && !projects.length" class="flash flash-danger home-flash" role="alert">
+        <AppIcon name="alert" size="sm" />
+        <span class="grow">{{ t('projectsLoadError') }}</span>
+        <button type="button" class="btn btn-sm" @click="reloadProjects">{{ t('retry') }}</button>
+      </div>
+      <div v-else-if="projectsStatus === 'loading' && !projects.length" class="card-list is-loading" aria-busy="true" :aria-label="t('loadingProjects')" />
+      <div v-else-if="!visible.length" class="empty-state">
         <div class="empty-icon"><AppIcon name="inbox" /></div>
         <p class="empty-title">{{ t('emptyTitle') }}</p>
         <p class="empty-sub mono">{{ t('emptySub') }}</p>
@@ -326,6 +329,6 @@ const year = new Date().getFullYear()
     </nav>
   </footer>
 
-  <SearchDialog ref="searchDialog" :projects="PROJECTS" @apply="applySearch" />
+  <SearchDialog ref="searchDialog" :projects="projects" @apply="applySearch" />
   <CookieNotice />
 </template>

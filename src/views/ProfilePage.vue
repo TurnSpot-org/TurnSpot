@@ -3,15 +3,15 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import LevelBadge from '../components/LevelBadge.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import { PROJECTS } from '../data/projects'
+import { useProjects } from '../composables/useProjects'
 import { followersOf, hasAuthor } from '../data/authors'
 import { HOME_HREF, newHref, projectHref, settingsHref, userHref, type ProfileTab } from '../composables/useRoute'
 import { useFollows } from '../composables/useFollows'
-import { useStars } from '../composables/useStars'
+import { useFavorites } from '../composables/useFavorites'
 import { toAuthor, useAccount, type PublicUser } from '../composables/useAccount'
 import { api } from '../utils/api'
 import { useI18n } from '../i18n'
-import { daysAgoStr } from '../utils/date'
+import { localDay } from '../utils/date'
 import { renderMarkdown } from '../utils/markdown'
 import { shortUrl, socialLabel } from '../utils/links'
 import type { IconName, Project } from '../types'
@@ -23,7 +23,7 @@ const emit = defineEmits<{ pickTag: [tag: string] }>()
 
 const { t, formatCompact } = useI18n()
 const { following: myFollowing, isFollowing, toggleFollow } = useFollows()
-const { isStarred, toggleStar } = useStars()
+const { favoritedIds, isFavorited, isBusy, toggleFavorite } = useFavorites()
 
 const { id: me, me: account, authorOf } = useAccount()
 const isSelf = computed(() => props.handle === me.value)
@@ -43,8 +43,9 @@ if (!isSelf.value && !hasAuthor(props.handle)) {
 const xp = computed(() => (isSelf.value ? (account.value?.xp ?? null) : (remote.value?.xp ?? null)))
 const author = computed(() => (remote.value && !isSelf.value ? toAuthor(remote.value) : authorOf(props.handle)))
 
-const byNewest = (a: Project, b: Project) => a.daysAgo - b.daysAgo
-const owned = computed(() => PROJECTS.filter((p) => p.owner === props.handle))
+const { projects: allProjects } = useProjects()
+const byNewest = (a: Project, b: Project) => b.publishedAt.localeCompare(a.publishedAt)
+const owned = computed(() => allProjects.value.filter((p) => p.author === props.handle))
 const projects = computed(() => owned.value.filter((p) => p.category !== 'Article').sort(byNewest))
 const articles = computed(() => owned.value.filter((p) => p.category === 'Article').sort(byNewest))
 const exists = computed(() => isSelf.value || !!remote.value || hasAuthor(props.handle) || owned.value.length > 0)
@@ -58,11 +59,39 @@ const followerHandles = computed(() => {
 const followingHandles = computed(() => (isSelf.value ? [...myFollowing.value] : author.value.following))
 const followerCount = computed(() => Math.max(author.value.followers, followersOf(props.handle).length) + (followed.value ? 1 : 0))
 
+// ---------- 收藏：默认公开，用户可在设置中关闭（关闭后只有本人可见） ----------
+const favoritesVisible = computed(() => isSelf.value || remote.value?.showFavorites === true)
+const fetchedFavorites = ref<number[]>([])
+watch(
+  [() => props.handle, favoritesVisible],
+  async ([handle, visible]) => {
+    fetchedFavorites.value = []
+    if (!visible) return
+    try {
+      const r = await api<{ ids: number[] }>('GET', `/api/users/${encodeURIComponent(handle)}/favorites`)
+      if (handle === props.handle) fetchedFavorites.value = r.ids
+    } catch {
+      // 读取失败时显示为空
+    }
+  },
+  { immediate: true },
+)
+const favorites = computed(() => {
+  let ids = fetchedFavorites.value
+  // 本人：随收藏 / 取消即时更新，新收藏的排在最前
+  if (isSelf.value) {
+    const fresh = favoritedIds.value.filter((id) => !ids.includes(id)).reverse()
+    ids = [...fresh, ...ids.filter((id) => isFavorited(id))]
+  }
+  return ids.map((id) => allProjects.value.find((p) => p.id === id)).filter((p): p is Project => !!p)
+})
+
 // ---------- 顶栏 ----------
 const tabs = computed<{ id: ProfileTab; icon: IconName; label: string; count?: number }[]>(() => [
   { id: 'overview', icon: 'book-open', label: t('tabOverview') },
   { id: 'projects', icon: 'repo', label: t('tabProjects'), count: projects.value.length },
   { id: 'articles', icon: 'file-text', label: t('tabArticles'), count: articles.value.length },
+  ...(favoritesVisible.value ? [{ id: 'favorites' as const, icon: 'bookmark' as const, label: t('tabFavorites'), count: favorites.value.length }] : []),
 ])
 
 // ---------- 概览 ----------
@@ -76,13 +105,12 @@ function matches(p: Project, q: string) {
   const s = q.trim().toLowerCase()
   return !s || [p.name, p.title, p.outline, ...p.tags].some((x) => x.toLowerCase().includes(s))
 }
-const listItems = computed(() => {
-  const list = props.tab === 'articles' ? articles.value : projects.value
-  return list.filter((p) => matches(p, query.value))
-})
-const listTotal = computed(() => (props.tab === 'articles' ? articles.value.length : projects.value.length))
+const listSource = computed(() => (props.tab === 'articles' ? articles.value : props.tab === 'favorites' ? favorites.value : projects.value))
+const listItems = computed(() => listSource.value.filter((p) => matches(p, query.value)))
+const listTotal = computed(() => listSource.value.length)
+const isArticleRow = (p: Project) => p.category === 'Article'
 
-const stars = (p: Project) => p.stars + (isStarred(p.id) ? 1 : 0)
+const stars = (p: Project) => p.stars
 const outlineParts = (text: string) => text.split('`').map((part, i) => ({ text: part, code: i % 2 === 1 }))
 
 // markdown-it 已禁用原始 HTML，输出可安全渲染
@@ -158,8 +186,9 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
           </a>
         </div>
 
-        <ul v-if="author.location || author.email || author.website || author.socials?.length" class="profile-details">
+        <ul v-if="author.location || author.uid || author.email || author.website || author.socials?.length" class="profile-details">
           <li v-if="author.location"><AppIcon name="globe" size="sm" />{{ author.location }}</li>
+          <li v-if="author.uid" :title="t('uidTitle')"><AppIcon name="user" size="sm" />UID <span class="mono">{{ author.uid }}</span></li>
           <li v-if="author.email">
             <AppIcon name="mail" size="sm" />
             <a :href="`mailto:${author.email}`">{{ author.email }}</a>
@@ -201,8 +230,8 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
                 <p class="pinned-desc">{{ p.title }}</p>
                 <div class="row-meta">
                   <span class="meta-item"><span class="lang-dot" :style="{ background: p.language.color }" />{{ p.language.name }}</span>
-                  <span class="meta-item"><AppIcon name="star" size="sm" />{{ formatCompact(stars(p)) }}</span>
-                  <span class="meta-item"><AppIcon name="git-fork" size="sm" />{{ p.forks }}</span>
+                  <span v-if="p.url" class="meta-item" :title="t('githubStars')"><AppIcon name="star" size="sm" />{{ formatCompact(stars(p)) }}</span>
+                  <span v-if="p.url" class="meta-item"><AppIcon name="git-fork" size="sm" />{{ p.forks }}</span>
                 </div>
               </li>
             </ol>
@@ -218,7 +247,7 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
                   <div class="activity-line">
                     <span>{{ p.category === 'Article' ? t('publishedArticle') : t('publishedProject') }}</span>
                     <a :href="projectHref(p.id)" class="activity-link">{{ p.owner }}/{{ p.name }}</a>
-                    <time class="activity-date mono">{{ daysAgoStr(p.daysAgo) }}</time>
+                    <time class="activity-date mono" :datetime="p.publishedAt">{{ localDay(p.publishedAt) }}</time>
                   </div>
                   <p class="activity-title">{{ p.title }}</p>
                 </div>
@@ -229,15 +258,15 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
         </template>
 
         <!-- 项目 / 文章 -->
-        <template v-else-if="tab === 'projects' || tab === 'articles'">
+        <template v-else-if="tab === 'projects' || tab === 'articles' || (tab === 'favorites' && favoritesVisible)">
           <div v-if="listTotal" class="profile-filter">
             <label class="filter-input">
               <AppIcon name="search" size="sm" />
               <input
                 v-model="query"
                 type="search"
-                :placeholder="tab === 'articles' ? t('findArticle') : t('findProject')"
-                :aria-label="tab === 'articles' ? t('findArticle') : t('findProject')"
+                :placeholder="tab === 'articles' ? t('findArticle') : tab === 'favorites' ? t('findFavorite') : t('findProject')"
+                :aria-label="tab === 'articles' ? t('findArticle') : tab === 'favorites' ? t('findFavorite') : t('findProject')"
               />
             </label>
           </div>
@@ -246,10 +275,10 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
             <li v-for="p in listItems" :key="p.id" class="row-item">
               <div class="row-main">
                 <h3 class="row-title">
-                  <a :href="projectHref(p.id)">{{ tab === 'articles' ? p.title : p.name }}</a>
-                  <span v-if="tab === 'projects'" class="label">{{ p.category }}</span>
+                  <a :href="projectHref(p.id)">{{ isArticleRow(p) ? p.title : p.name }}</a>
+                  <span v-if="!isArticleRow(p)" class="label">{{ p.category }}</span>
                 </h3>
-                <p class="row-desc">{{ tab === 'articles' ? `${p.owner}/${p.name}` : p.title }}</p>
+                <p class="row-desc">{{ isArticleRow(p) ? `${p.owner}/${p.name}` : p.title }}</p>
                 <p v-if="p.outline" class="row-outline">
                   <template v-for="(part, i) in outlineParts(p.outline)" :key="i">
                     <code v-if="part.code">{{ part.text }}</code>
@@ -262,25 +291,32 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
                   </button>
                 </div>
                 <div class="row-meta">
-                  <span v-if="tab === 'projects'" class="meta-item"><span class="lang-dot" :style="{ background: p.language.color }" />{{ p.language.name }}</span>
-                  <span class="meta-item"><AppIcon name="star" size="sm" />{{ formatCompact(stars(p)) }}</span>
-                  <span class="meta-item"><AppIcon name="git-fork" size="sm" />{{ p.forks }}</span>
+                  <span v-if="!isArticleRow(p) && p.language.name" class="meta-item"><span class="lang-dot" :style="{ background: p.language.color }" />{{ p.language.name }}</span>
+                  <span v-if="p.url" class="meta-item" :title="t('githubStars')"><AppIcon name="star" size="sm" />{{ formatCompact(stars(p)) }}</span>
+                  <span v-if="p.url" class="meta-item"><AppIcon name="git-fork" size="sm" />{{ p.forks }}</span>
+                  <a v-if="tab === 'favorites'" :href="userHref(p.author)" class="meta-item">@{{ p.author }}</a>
                   <span class="meta-item"><AppIcon name="eye" size="sm" />{{ formatCompact(p.views) }}</span>
-                  <span class="meta-item">{{ t('publishedOn', { d: daysAgoStr(p.daysAgo) }) }}</span>
+                  <span class="meta-item">{{ t('publishedOn', { d: localDay(p.publishedAt) }) }}</span>
                 </div>
               </div>
               <button
                 type="button"
                 class="btn btn-sm row-star"
-                :aria-pressed="isStarred(p.id)"
-                @click="toggleStar(p.id)"
+                :aria-pressed="isFavorited(p.id)"
+                :title="isFavorited(p.id) ? t('favoritedTitle') : t('favoriteTitle')"
+                :disabled="isBusy(p.id)"
+                @click="toggleFavorite(p).catch(() => {})"
               >
-                <AppIcon name="star" size="sm" />{{ isStarred(p.id) ? t('starred') : t('star') }}
+                <AppIcon name="bookmark" size="sm" />{{ isFavorited(p.id) ? t('favorited') : t('favorite') }}
               </button>
             </li>
           </ul>
 
           <p v-else-if="listTotal" class="profile-blank">{{ t('noResults', { q: query.trim() }) }}</p>
+          <div v-else-if="tab === 'favorites'" class="empty-state">
+            <div class="empty-icon"><AppIcon name="bookmark" /></div>
+            <p class="empty-title">{{ isSelf ? t('noFavoritesSelf') : t('noFavorites', { user: handle }) }}</p>
+          </div>
           <div v-else class="empty-state">
             <div class="empty-icon"><AppIcon :name="tab === 'articles' ? 'file-text' : 'repo'" /></div>
             <p class="empty-title">{{ t(tab === 'articles' ? 'noArticles' : 'noProjects', { user: handle }) }}</p>
@@ -289,6 +325,12 @@ const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.v
             </a>
           </div>
         </template>
+
+        <!-- 收藏未公开 -->
+        <div v-else-if="tab === 'favorites'" class="empty-state">
+          <div class="empty-icon"><AppIcon name="bookmark" /></div>
+          <p class="empty-title">{{ t('favoritesHidden', { user: handle }) }}</p>
+        </div>
 
         <!-- 关注者 / 正在关注 -->
         <template v-else>

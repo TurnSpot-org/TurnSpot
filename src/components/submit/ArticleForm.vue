@@ -6,21 +6,21 @@ import CoverPicker from './CoverPicker.vue'
 import MarkdownEditor from './MarkdownEditor.vue'
 import ProjectCover from '../ProjectCover.vue'
 import { articleDraft, postDraft } from './drafts'
-import { ARTICLE_TAG, DESC_MAX, MAX_TAGS, TAG_OPTIONS, TITLE_MAX, slugify, stripArticle } from './shared'
+import { ARTICLE_TAG, DESC_MAX, MAX_TAGS, TAG_OPTIONS, TITLE_MAX, slugify, stripArticle, submitErrorText } from './shared'
 import TagIcon from '../TagIcon.vue'
 import { useAccount } from '../../composables/useAccount'
-import { newId, useSubmissions } from '../../composables/useSubmissions'
+import { useSubmissions } from '../../composables/useSubmissions'
 import { hasLocalImages } from '../../composables/useLocalImages'
 import { useLeaveGuard } from '../../composables/useLeaveGuard'
 import { useI18n } from '../../i18n'
 import { parseRepoUrl, repoUrl } from '../../utils/github'
-import type { Project, Submission } from '../../types'
+import type { Project, Submission, SubmissionInput } from '../../types'
 
 /** standalone：独立文章，不关联仓库，分区固定为 Article、无标签 */
 const props = defineProps<{ standalone?: boolean }>()
 const emit = defineEmits<{ submitted: [submission: Submission, preview: Project] }>()
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const { add } = useSubmissions()
 const { state: f, savedAt, reset } = props.standalone ? postDraft : articleDraft
 /** 文章作者为 TurnSpot ID（页面仅在登录后渲染） */
@@ -72,16 +72,24 @@ const preview = computed<Project>(() => ({
   forks: 0,
   views: 0,
   gain: { week: 0, month: 0, year: 0 },
-  daysAgo: 0,
-  selected: false,
+  kind: props.standalone ? 'post' : 'article',
+  author: me,
+  url: null,
+  favorites: 0,
+  publishedAt: new Date().toISOString(),
   cover: 'og',
   coverImage: f.cover || undefined,
 }))
 
 // ---------- 提交 ----------
-function submit() {
+const submitting = ref(false)
+const submitError = ref('')
+
+async function submit() {
   attempted.value = true
   urlTouched.value = true
+  submitError.value = ''
+  if (submitting.value) return
   const repository = repoRef.value
   if (errorCount.value || (!props.standalone && !repository)) {
     if (titleError.value) document.getElementById('art-title')?.focus()
@@ -90,22 +98,22 @@ function submit() {
     else document.getElementById('art-category')?.focus()
     return
   }
-  const sub: Submission = {
-    id: newId(),
-    kind: props.standalone ? 'post' : 'article',
-    title: f.title.trim(),
-    owner: me,
-    name: slug.value,
-    category: props.standalone ? ARTICLE_TAG : f.category,
-    tags: props.standalone ? [] : [...f.tags],
-    url: repository ? repoUrl(repository) : undefined,
-    createdAt: new Date().toISOString(),
-    status: 'pending',
-  }
+  const base = { title: f.title.trim(), description: f.description.trim(), cover: f.cover, body: f.body }
+  const input: SubmissionInput =
+    props.standalone || !repository
+      ? { kind: 'post', ...base }
+      : { kind: 'article', ...base, repo: repoUrl(repository), category: f.category, tags: [...f.tags] }
   const snapshot = { ...preview.value }
-  add(sub)
-  clear(false)
-  emit('submitted', sub, snapshot)
+  submitting.value = true
+  try {
+    const sub = await add(input)
+    clear(false)
+    emit('submitted', sub, snapshot)
+  } catch (e) {
+    submitError.value = submitErrorText(e, t, lang.value)
+  } finally {
+    submitting.value = false
+  }
 }
 
 function clear(ask = true) {
@@ -161,7 +169,10 @@ useLeaveGuard(() => f.cover.startsWith('blob:') || hasLocalImages(f.body))
         </span>
         <span class="form-actions-main">
           <span v-if="attempted && errorCount" class="text-danger">{{ t('subFixErrors', { n: errorCount }) }}</span>
-          <button type="submit" class="btn btn-primary">{{ t('subSubmit') }}</button>
+          <span v-else-if="submitError" class="text-danger" role="alert">{{ submitError }}</span>
+          <button type="submit" class="btn btn-primary" :disabled="submitting">
+            <AppIcon v-if="submitting" name="loader" size="sm" class="spin" />{{ submitting ? t('subSubmitting') : t('subSubmit') }}
+          </button>
         </span>
       </div>
     </div>

@@ -11,6 +11,8 @@ export interface Me {
   bio: string
   email: string
   showEmail: boolean
+  /** 个人主页公开收藏 */
+  showFavorites: boolean
   website: string
   socials: string[]
   location: string
@@ -21,12 +23,14 @@ export interface Me {
   /** 服务端配置的管理员 */
   admin: boolean
   xp: number
+  /** 注册序号 */
+  uid: number
   createdAt: number
 }
 
 export type PublicUser = Omit<Me, 'showEmail' | 'interests' | 'admin'>
 
-export type ProfilePatch = Partial<Pick<Me, 'name' | 'bio' | 'email' | 'showEmail' | 'website' | 'socials' | 'location' | 'readme'>>
+export type ProfilePatch = Partial<Pick<Me, 'name' | 'bio' | 'email' | 'showEmail' | 'showFavorites' | 'website' | 'socials' | 'location' | 'readme'>>
 
 export type XpStatus = { xp: number; today: XpKind[] }
 
@@ -64,6 +68,7 @@ export function toAuthor(u: PublicUser & { showEmail?: boolean }): Author {
     socials: u.socials,
     email: (u.showEmail ?? true) && u.email ? u.email : undefined,
     avatarUrl: u.avatarUrl,
+    uid: u.uid,
   }
 }
 

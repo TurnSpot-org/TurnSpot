@@ -10,7 +10,7 @@ export type CoverKind = 'editor' | 'schema' | 'slots' | 'rogue' | 'heartbeat' | 
 export type IconName =
   | 'search' | 'chevron-down' | 'check' | 'monitor' | 'sun' | 'moon' | 'user' | 'settings'
   | 'log-out' | 'layers' | 'bar-chart' | 'sparkles' | 'calendar' | 'calendar-days' | 'award'
-  | 'trophy' | 'star' | 'eye' | 'inbox' | 'arrow-up' | 'arrow-down' | 'layout-grid' | 'wrench'
+  | 'trophy' | 'star' | 'bookmark' | 'eye' | 'inbox' | 'arrow-up' | 'arrow-down' | 'layout-grid' | 'wrench'
   | 'cpu' | 'gamepad' | 'file-text' | 'pen-tool' | 'server' | 'shield' | 'terminal' | 'hexagon'
   | 'blocks' | 'database' | 'zap' | 'corner-down-left' | 'git-fork' | 'repo' | 'cog' | 'gamepad-2'
   | 'arrow-left' | 'external-link' | 'list' | 'message' | 'clock' | 'heart' | 'trash' | 'refresh-cw'
@@ -36,10 +36,17 @@ export interface TagItem {
   keywords?: string[]
 }
 
+/** 已发布的项目 / 文章（服务端返回） */
 export interface Project {
   id: number
+  kind: SubmissionKind
+  /** 投稿人的 TurnSpot ID */
+  author: string
+  /** 仓库所有者与仓库名；独立文章为作者与标题短名 */
   owner: string
   name: string
+  /** 仓库地址；独立文章为 null */
+  url: string | null
   /** 一句话标题 */
   title: string
   /** 核心提纲，允许 `code` 片段（反引号包裹） */
@@ -47,17 +54,24 @@ export interface Project {
   category: string
   tags: string[]
   language: { name: string; color: string }
+  /** GitHub 上的 Star 数（定时同步）；独立文章为 0 */
   stars: number
+  /** 站内收藏人数 */
+  favorites: number
   forks: number
   views: number
   /** 周 / 月 / 年新增 Star */
   gain: { week: number; month: number; year: number }
-  /** 距今天数，运行时转换为日期 */
-  daysAgo: number
-  selected: boolean
+  /** 发布（过审）时间，ISO */
+  publishedAt: string
   cover: CoverKind
   /** 自定义封面图（优先于 cover），加载失败时回退到 cover */
   coverImage?: string
+}
+
+export interface ProjectDetail extends Project {
+  /** Markdown 正文：GitHub 导入的项目为仓库 README */
+  body: string
 }
 
 export interface Author {
@@ -75,6 +89,8 @@ export interface Author {
   /** 公开邮箱 */
   email?: string
   avatarUrl?: string | null
+  /** 注册序号；演示作者没有 */
+  uid?: number
 }
 
 /** 接口返回的评论（扁平列表，回复通过 parentId 挂到顶层评论） */
@@ -98,29 +114,44 @@ export interface CommentItem {
 /** repo：从 GitHub 导入的项目；article：用 Markdown 介绍的项目；post：独立文章（分区固定为 Article） */
 export type SubmissionKind = 'repo' | 'article' | 'post'
 
-/** 本地保存的投稿记录（纯前端演示） */
+/** removed：过审后被管理员下架 */
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected' | 'removed'
+
+/** 我的投稿（服务端返回） */
 export interface Submission {
-  id: string
+  id: number
   kind: SubmissionKind
+  status: SubmissionStatus
   title: string
-  owner: string
-  name: string
+  description: string
+  cover: string
   category: string
   tags: string[]
-  /** 仓库地址；历史文章投稿可能没有此字段 */
-  url?: string
+  /** 仓库地址；独立文章为 null */
+  url: string | null
+  owner: string | null
+  name: string | null
+  /** 被拒理由 */
+  reviewNote: string
   createdAt: string
-  status: 'pending'
+  reviewedAt: string | null
 }
 
-/** 收件箱通知（纯前端：由本地投稿行为生成） */
+/** 新建投稿的请求体 */
+export type SubmissionInput =
+  | { kind: 'repo'; title: string; description: string; cover: string; repo: string; category: string; tags: string[] }
+  | { kind: 'article'; title: string; description: string; cover: string; repo: string; category: string; tags: string[]; body: string }
+  | { kind: 'post'; title: string; description: string; cover: string; body: string }
+
+/** 收件箱通知（服务端返回） */
 export interface InboxItem {
-  id: string
-  kind: 'submitted'
-  submissionId: string
+  id: number
+  kind: 'submitted' | 'approved' | 'rejected' | 'removed'
+  submissionId: number | null
   submissionKind: SubmissionKind
   title: string
-  href: string
+  /** 被拒理由 */
+  note: string
   createdAt: string
   read: boolean
 }

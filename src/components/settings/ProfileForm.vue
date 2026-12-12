@@ -26,6 +26,7 @@ function snapshot() {
     bio: p.bio,
     email: p.email,
     showEmail: p.showEmail,
+    showFavorites: p.showFavorites,
     website: p.website,
     socials: Array.from({ length: MAX_SOCIALS }, (_, i) => p.socials[i] ?? ''),
     location: p.location,
@@ -78,6 +79,7 @@ async function save() {
       bio: f.bio,
       email: f.email,
       showEmail: f.showEmail,
+      showFavorites: f.showFavorites,
       website: f.website,
       socials: f.socials.filter(Boolean),
       location: f.location,
@@ -180,6 +182,15 @@ async function removeAvatar() {
           <input v-model="f.showEmail" type="checkbox" :disabled="!f.email.trim()" />
           <span>{{ t('fShowEmail') }}</span>
         </label>
+      </div>
+
+      <div class="form-group">
+        <span class="form-label">{{ t('fFavorites') }}</span>
+        <label class="check-row">
+          <input v-model="f.showFavorites" type="checkbox" />
+          <span>{{ t('fShowFavorites') }}</span>
+        </label>
+        <p class="note">{{ t('fShowFavoritesNote') }}</p>
       </div>
 
       <div class="form-group" :class="{ 'has-error': shown('website') && errors.website }">

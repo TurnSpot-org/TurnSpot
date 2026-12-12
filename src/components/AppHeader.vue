@@ -158,6 +158,7 @@ function toggleUser() {
               </div>
               <a :href="userHref(me)" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="user" size="sm" class="muted" />{{ t('profile') }}</a>
               <a :href="userHref(me, 'projects')" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="repo" size="sm" class="muted" />{{ t('myProjects') }}</a>
+              <a :href="userHref(me, 'favorites')" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="bookmark" size="sm" class="muted" />{{ t('myFavorites') }}</a>
               <a :href="MY_SUBMISSIONS_HREF" role="menuitem" class="dropdown-item" @click="goToMySubmissions"><AppIcon name="inbox" size="sm" class="muted" />{{ t('subMine') }}</a>
               <a :href="settingsHref()" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="settings" size="sm" class="muted" />{{ t('settings') }}</a>
               <div class="dropdown-divider" />

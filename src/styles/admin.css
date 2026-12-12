@@ -66,7 +66,35 @@
 .admin-pager [aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 .admin-pager a.btn:hover { text-decoration: none; }
 
+/* 投稿审核 */
+.admin-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border-muted); }
+.admin-tab { margin-bottom: -1px; padding: 8px 4px; font-size: 14px; color: var(--fg-muted); border-bottom: 2px solid transparent; }
+.admin-tab + .admin-tab { margin-left: 8px; }
+.admin-tab:hover { color: var(--fg); text-decoration: none; border-bottom-color: var(--border); }
+.admin-tab.is-active { color: var(--fg); font-weight: 600; border-bottom-color: var(--tab-underline); }
+
+.admin-sub + .admin-sub { border-top: 1px solid var(--border-muted); }
+.admin-sub-icon { margin-top: 2px; flex-shrink: 0; }
+.admin-sub-title { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0; font: inherit; color: var(--fg); text-align: left; background: none; border: 0; cursor: pointer; }
+.admin-sub-title:hover strong { color: var(--accent); }
+.admin-sub-caret { color: var(--fg-muted); transition: transform 0.15s; }
+.admin-sub.is-open .admin-sub-caret { transform: rotate(180deg); }
+.admin-sub-author { gap: 6px !important; }
+.admin-sub-detail { padding: 0 16px 16px 44px; }
+.admin-sub-loading { min-height: 120px; border-radius: var(--radius); }
+.admin-sub-fields { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 12px; font-size: 13px; }
+.admin-sub-fields dt { color: var(--fg-muted); }
+.admin-sub-fields dd { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; overflow-wrap: anywhere; }
+.admin-sub-cover { display: block; max-width: 320px; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-subtle); }
+.admin-sub-body { max-height: 480px; overflow: auto; padding: 16px; font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.admin-sub-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.admin-sub-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.admin-sub-shelve { margin-right: auto; }
+.admin-sub-hint { margin: 4px 0 0; font-size: 12px; }
+
 @media (max-width: 543px) {
+  .admin-sub-detail { padding-left: 16px; }
+  .admin-sub-fields { grid-template-columns: 1fr; gap: 2px; }
   .admin-row { flex-wrap: wrap; }
   .admin-row > .btn { margin-left: 44px; }
 }

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import { useDropdown } from '../../composables/useDropdown'
 import { useInbox } from '../../composables/useInbox'
+import { MY_SUBMISSIONS_HREF, newHref, projectHref } from '../../composables/useRoute'
 import { useI18n } from '../../i18n'
 import type { InboxItem } from '../../types'
 
@@ -13,6 +14,12 @@ const root = ref<HTMLElement | null>(null)
 const menu = useDropdown(root)
 
 const label = computed(() => (unread.value ? `${t('inbox')} · ${t('inboxUnread', { n: unread.value })}` : t('inbox')))
+
+const REASON = { submitted: 'inboxSubmitted', approved: 'inboxApproved', rejected: 'inboxRejected', removed: 'inboxRemoved' } as const
+const ICON = { submitted: 'clock', approved: 'check-circle', rejected: 'alert-circle', removed: 'alert-circle' } as const
+/** 过审的直接打开项目页，其余去投稿记录 */
+const hrefOf = (n: InboxItem) =>
+  n.kind === 'approved' && n.submissionId ? projectHref(n.submissionId) : n.submissionKind === 'post' ? newHref('article') : MY_SUBMISSIONS_HREF
 
 function open(n: InboxItem) {
   markRead(n.id)
@@ -42,7 +49,7 @@ function open(n: InboxItem) {
         </div>
         <ul v-if="items.length" class="inbox-list">
           <li v-for="n in items" :key="n.id" class="inbox-row">
-            <a :href="n.href" class="inbox-item" :class="{ 'is-unread': !n.read }" @click="open(n)">
+            <a :href="hrefOf(n)" class="inbox-item" :class="{ 'is-unread': !n.read }" @click="open(n)">
               <AppIcon :name="n.submissionKind === 'post' ? 'file-text' : 'repo'" size="sm" class="inbox-icon" />
               <span class="inbox-main">
                 <span class="inbox-context">
@@ -50,7 +57,8 @@ function open(n: InboxItem) {
                   <time :datetime="n.createdAt">{{ formatRelative(n.createdAt) }}</time>
                 </span>
                 <span class="inbox-title">{{ n.title }}</span>
-                <span class="inbox-reason">{{ t('inboxSubmitted') }}</span>
+                <span class="inbox-reason" :class="`is-${n.kind}`"><AppIcon :name="ICON[n.kind]" size="sm" />{{ t(REASON[n.kind]) }}</span>
+                <span v-if="(n.kind === 'rejected' || n.kind === 'removed') && n.note" class="inbox-note">{{ n.note }}</span>
               </span>
               <span v-if="!n.read" class="inbox-dot" :aria-label="t('inboxUnreadOne')" />
             </a>

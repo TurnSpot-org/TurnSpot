@@ -2,17 +2,17 @@ import { computed, ref } from 'vue'
 
 /**
  * 极简 hash 路由：`#/` 首页，`#/p/:id` 详情页，`#/new/project|article` 新建，`#/u/:handle[/tab]` 个人主页，
- * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册，`#/admin[/users|comments]` 后台；`?` 之后为查询参数。
+ * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册，`#/admin[/submissions|users|comments]` 后台；`?` 之后为查询参数。
  * 无需引入路由库，且兼容 base: './' 的静态部署
  */
 export type NewKind = 'project' | 'article'
 /** followers / following 不是顶栏标签，由侧栏计数进入（同 GitHub） */
-export type ProfileTab = 'overview' | 'projects' | 'articles' | 'followers' | 'following'
+export type ProfileTab = 'overview' | 'projects' | 'articles' | 'favorites' | 'followers' | 'following'
 export type SettingsSection = 'profile' | 'account' | 'level'
 export type SignupStep = 'form' | 'interests'
 /** 隐私政策 / 服务条款 */
 export type LegalDoc = 'privacy' | 'terms'
-export type AdminSection = 'overview' | 'users' | 'comments'
+export type AdminSection = 'overview' | 'submissions' | 'users' | 'comments'
 export type Route =
   | { name: 'home' }
   | { name: 'project'; id: number }
@@ -32,13 +32,13 @@ function parse(path: string): Route {
   if (/^#\/login\/?$/.test(path)) return { name: 'login' }
   const lg = /^#\/(privacy|terms)\/?$/.exec(path)
   if (lg) return { name: 'legal', doc: lg[1] as LegalDoc }
-  const ad = /^#\/admin(?:\/(users|comments))?\/?$/.exec(path)
+  const ad = /^#\/admin(?:\/(submissions|users|comments))?\/?$/.exec(path)
   if (ad) return { name: 'admin', section: (ad[1] as AdminSection | undefined) ?? 'overview' }
   const su = /^#\/signup(?:\/(interests))?\/?$/.exec(path)
   if (su) return { name: 'signup', step: su[1] ? 'interests' : 'form' }
   const st = /^#\/settings(?:\/(profile|account|level))?\/?$/.exec(path)
   if (st) return { name: 'settings', section: (st[1] as SettingsSection | undefined) ?? 'profile' }
-  const u = /^#\/u\/([\w.-]+)(?:\/(projects|articles|followers|following))?\/?$/.exec(path)
+  const u = /^#\/u\/([\w.-]+)(?:\/(projects|articles|favorites|followers|following))?\/?$/.exec(path)
   if (u) return { name: 'user', handle: u[1], tab: (u[2] as ProfileTab | undefined) ?? 'overview' }
   const m = /^#\/p\/(\d+)\/?$/.exec(path)
   return m ? { name: 'project', id: Number(m[1]) } : { name: 'home' }

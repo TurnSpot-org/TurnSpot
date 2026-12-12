@@ -4,11 +4,10 @@ import AppIcon from '../AppIcon.vue'
 import SelectMenu from './SelectMenu.vue'
 import CoverPicker from './CoverPicker.vue'
 import { importDraft } from './drafts'
-import { DESC_MAX, MAX_TAGS, TAG_OPTIONS, TITLE_MAX, stripArticle, suggestTags } from './shared'
+import { DESC_MAX, MAX_TAGS, TAG_OPTIONS, TITLE_MAX, orgPeopleUrl, stripArticle, submitErrorText, suggestTags } from './shared'
 import TagIcon from '../TagIcon.vue'
 import { useAccount } from '../../composables/useAccount'
-import { PROJECTS } from '../../data/projects'
-import { newId, useSubmissions } from '../../composables/useSubmissions'
+import { useSubmissions } from '../../composables/useSubmissions'
 import { useLeaveGuard } from '../../composables/useLeaveGuard'
 import { useI18n } from '../../i18n'
 import {
@@ -20,7 +19,7 @@ import type { Project, Submission } from '../../types'
 const emit = defineEmits<{ submitted: [submission: Submission, preview: Project] }>()
 
 const { t, formatCompact, lang } = useI18n()
-const { add, hasRepo } = useSubmissions()
+const { add, hasPendingRepo } = useSubmissions()
 const { state: f, savedAt, reset } = importDraft
 /** 绑定的 GitHub 用户名，用于校验仓库所有者（页面仅在登录后渲染） */
 const me = useAccount().me.value?.githubLogin ?? ''
@@ -129,9 +128,8 @@ const urlError = computed<{ msg: string; retry?: boolean } | null>(() => {
   const r = repo.value
   if (!r) return null
   if (!ownerOk.value) return { msg: t('subErrOwner', { owner: r.owner, me }) }
-  const key = r.fullName.toLowerCase()
-  if (PROJECTS.some((p) => `${p.owner}/${p.name}`.toLowerCase() === key)) return { msg: t('subErrListed') }
-  if (hasRepo(r.owner, r.name)) return { msg: t('subErrSubmitted') }
+  // 已上架仓库的冷却期由服务端判断，提交时提示可再投日期
+  if (hasPendingRepo(r.owner, r.name)) return { msg: t('subErrSubmitted') }
   return null
 })
 const titleError = computed(() => (attempted.value && !f.title.trim() ? t('subErrTitle') : ''))
@@ -154,8 +152,11 @@ const preview = computed<Project>(() => {
     forks: r?.forks ?? 0,
     views: 0,
     gain: { week: 0, month: 0, year: 0 },
-    daysAgo: 0,
-    selected: false,
+    kind: 'repo',
+    author: useAccount().id.value,
+    url: r?.url ?? null,
+    favorites: 0,
+    publishedAt: new Date().toISOString(),
     cover: 'og',
     coverImage: f.cover || (r && repoRef.value ? openGraphImage(repoRef.value) : undefined),
   }
@@ -169,28 +170,35 @@ function focusFirstError() {
   el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
-function submit() {
+const submitting = ref(false)
+const submitError = ref('')
+
+async function submit() {
   attempted.value = true
   urlTouched.value = true
-  if (loading.value) return
+  submitError.value = ''
+  if (loading.value || submitting.value) return
   if (errorCount.value || !repo.value) return focusFirstError()
   const r = repo.value
-  const sub: Submission = {
-    id: newId(),
-    kind: 'repo',
-    title: f.title.trim(),
-    owner: r.owner,
-    name: r.name,
-    category: f.category,
-    tags: [...f.tags],
-    url: r.url,
-    createdAt: new Date().toISOString(),
-    status: 'pending',
-  }
   const snapshot = { ...preview.value }
-  add(sub)
-  clear(false)
-  emit('submitted', sub, snapshot)
+  submitting.value = true
+  try {
+    const sub = await add({
+      kind: 'repo',
+      title: f.title.trim(),
+      description: f.description.trim(),
+      cover: f.cover,
+      repo: r.url,
+      category: f.category,
+      tags: [...f.tags],
+    })
+    clear(false)
+    emit('submitted', sub, snapshot)
+  } catch (e) {
+    submitError.value = submitErrorText(e, t, lang.value)
+  } finally {
+    submitting.value = false
+  }
 }
 
 function clear(ask = true) {
@@ -254,7 +262,14 @@ useLeaveGuard(() => f.cover.startsWith('blob:'))
           </div>
         </div>
         <p v-if="repo && repo.ownerType === 'Organization'" class="note note-info">
-          <AppIcon name="info" size="sm" />{{ t('subOrgNote', { org: repo.owner }) }}
+          <AppIcon name="info" size="sm" />
+          <span>
+            {{ t('subOrgNote', { org: repo.owner }) }}
+            <a :href="orgPeopleUrl(repo.owner, me)" target="_blank" rel="noopener noreferrer">{{ t('subOrgNoteLink') }}</a>
+          </span>
+        </p>
+        <p class="note note-info">
+          <AppIcon name="info" size="sm" /><span>{{ t('subReadmeHtmlNote') }}</span>
         </p>
       </div>
 
@@ -356,7 +371,10 @@ useLeaveGuard(() => f.cover.startsWith('blob:'))
         </span>
         <span class="form-actions-main">
           <span v-if="attempted && errorCount" class="text-danger">{{ t('subFixErrors', { n: errorCount }) }}</span>
-          <button type="submit" class="btn btn-primary" :disabled="loading">{{ t('subSubmit') }}</button>
+          <span v-else-if="submitError" class="text-danger" role="alert">{{ submitError }}</span>
+          <button type="submit" class="btn btn-primary" :disabled="loading || submitting">
+            <AppIcon v-if="submitting" name="loader" size="sm" class="spin" />{{ submitting ? t('subSubmitting') : t('subSubmit') }}
+          </button>
         </span>
       </div>
     </form>

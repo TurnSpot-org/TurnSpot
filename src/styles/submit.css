@@ -60,6 +60,8 @@
 .btn-danger-outline { color: var(--danger); }
 .btn-danger-outline:hover { color: #fff; background: var(--danger); border-color: var(--danger); }
 .label-attention { color: var(--attention); border-color: var(--attention-emphasis); }
+.label-success { color: var(--success); border-color: var(--success-emphasis); }
+.label-danger { color: var(--danger); border-color: var(--danger); }
 
 /* ---------- 来源单选 ---------- */
 .source-picker { margin: 0 0 24px; padding: 0 0 24px; border: 0; border-bottom: 1px solid var(--border-muted); display: flex; flex-wrap: wrap; gap: 8px 32px; }
@@ -307,4 +309,8 @@ button.side-heading:hover .ic { transform: rotate(45deg); }
 .sub-row-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: 12px; color: var(--fg-muted); }
 .sub-row-meta a { color: inherit; }
 .sub-row-meta a:hover { color: var(--accent); }
+.sub-row-note { margin: 6px 0 0; padding: 6px 10px; font-size: 12px; color: var(--fg); background: var(--danger-subtle); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sub-row-link { color: var(--fg); }
+.sub-row-link:hover { color: var(--accent); }
+.sub-row-note strong { margin-right: 4px; color: var(--danger); }
 .sub-list .list-leave-active { position: absolute; left: 0; right: 0; }
