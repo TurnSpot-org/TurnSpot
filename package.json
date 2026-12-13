@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "license": "MIT",
   "description": "TurnSpot · 启源社区 — GitHub 配色风格的开源项目展示社区",
   "scripts": {
     "dev": "vite",
