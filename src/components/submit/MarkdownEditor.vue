@@ -26,7 +26,7 @@ const mod = isMac ? '⌘' : 'Ctrl+'
 
 const showWrite = computed(() => split.value || tab.value === 'write')
 const showPreview = computed(() => split.value || tab.value === 'preview')
-const html = computed(() => (showPreview.value && model.value.trim() ? resolveLocalImages(renderMarkdown(model.value).html) : ''))
+const html = computed(() => (showPreview.value && model.value.trim() ? resolveLocalImages(renderMarkdown(model.value, { allowLocal: true }).html) : ''))
 const words = computed(() => countWords(model.value))
 const wordsText = computed(() => t('mdWords', { n: new Intl.NumberFormat(lang.value).format(words.value) }))
 const localImages = computed(() => hasLocalImages(model.value))
@@ -200,7 +200,7 @@ defineExpose({ focus })
         <span v-if="dragging" class="md-drop">{{ t('mdDrop') }}</span>
       </div>
       <div v-show="showPreview" class="md-preview" :aria-label="t('mdPreview')">
-        <!-- markdown-it 已禁用原始 HTML -->
+        <!-- renderMarkdown 的输出已经过白名单清洗 -->
         <div v-if="html" class="markdown-body" v-html="html" />
         <p v-else class="md-empty">{{ t('mdEmpty') }}</p>
       </div>

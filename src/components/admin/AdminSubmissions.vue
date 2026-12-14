@@ -103,7 +103,7 @@ async function toggle(s: Row) {
   }
 }
 
-const bodyHtml = computed(() => (detail.value?.body ? renderMarkdown(detail.value.body).html : ''))
+const bodyHtml = computed(() => (detail.value?.body ? renderMarkdown(detail.value.body, { embeds: 'link' }).html : ''))
 
 // ---------- 审核 ----------
 const busy = ref(false)

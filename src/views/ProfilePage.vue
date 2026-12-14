@@ -151,7 +151,7 @@ const isArticleRow = (p: Project) => p.category === 'Article'
 const stars = (p: Project) => p.stars
 const outlineParts = (text: string) => text.split('`').map((part, i) => ({ text: part, code: i % 2 === 1 }))
 
-// markdown-it 已禁用原始 HTML，输出可安全渲染
+// renderMarkdown 的输出已经过白名单清洗，可安全渲染
 const readme = computed(() => (isSelf.value ? account.value?.readme : remote.value?.readme) ?? '')
 const readmeHtml = computed(() => (readme.value.trim() ? renderMarkdown(readme.value).html : ''))
 </script>

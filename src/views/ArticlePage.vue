@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
           <div v-if="status === 'loading' || loadState === 'loading'" class="md-skeleton" :aria-label="t('loadingArticle')">
             <span v-for="w in [92, 100, 78, 96, 64]" :key="w" :style="{ width: `${w}%` }" />
           </div>
-          <!-- markdown-it 已禁用原始 HTML，输出可安全渲染 -->
+          <!-- renderMarkdown 的输出已经过白名单清洗，可安全渲染 -->
           <div v-else-if="status === 'ready'" class="markdown-body" v-html="html" />
           <div v-else class="markdown-body">
             <p class="muted">{{ t('articleMissing') }}</p>

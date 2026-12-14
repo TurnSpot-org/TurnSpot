@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { api } from '../utils/api'
 import type { Submission, SubmissionInput } from '../types'
-import { localImageUrl } from './useLocalImages'
+import { localImageIds, localImageUrl, replaceLocalRefs } from './useLocalImages'
 import { useAccount } from './useAccount'
 import { loadInbox } from './useInbox'
 
@@ -54,14 +54,14 @@ async function uploadLocal<T extends SubmissionInput>(input: T): Promise<T> {
   const out = { ...input }
   if (out.cover.startsWith('blob:')) out.cover = await uploadImage(out.cover)
   if ('body' in out) {
-    const ids = [...new Set([...out.body.matchAll(/\]\(local:(img-[a-z0-9]+)\)/g)].map((m) => m[1]))]
+    const ids = localImageIds(out.body)
     const urls = new Map<string, string>()
     for (const id of ids) {
       const blob = localImageUrl(id)
       if (!blob) throw new LocalImageLost(id)
       urls.set(id, await uploadImage(blob))
     }
-    out.body = out.body.replace(/\]\(local:(img-[a-z0-9]+)\)/g, (_, id: string) => `](${urls.get(id)})`)
+    out.body = replaceLocalRefs(out.body, urls)
   }
   return out
 }
