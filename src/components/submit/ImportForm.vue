@@ -269,7 +269,7 @@ useLeaveGuard(() => f.cover.startsWith('blob:'))
           </span>
         </p>
         <p class="note note-info">
-          <AppIcon name="info" size="sm" /><span>{{ t('subReadmeHtmlNote') }}</span>
+          <AppIcon name="info" size="sm" /><span>{{ t('subReadmeNote') }}</span>
         </p>
       </div>
 
