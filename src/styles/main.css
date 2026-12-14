@@ -846,6 +846,12 @@ mark { color: inherit; background: rgba(212, 167, 44, 0.4); border-radius: 2px; 
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 .flash-danger > .ic { color: var(--danger); }
+.flash-info {
+  color: var(--fg);
+  background: var(--accent-subtle);
+  border-color: color-mix(in srgb, var(--accent-emphasis) 40%, transparent);
+}
+.flash-info > .ic { color: var(--accent); }
 .home-flash { align-items: center; margin-bottom: 16px; padding: 12px 16px; }
 .home-flash > .ic { margin-top: 0; }
 .home-flash .grow { flex: 1; }

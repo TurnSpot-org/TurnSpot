@@ -173,7 +173,29 @@ const visible = computed(() => {
   return rank.value ? [...filtered].sort(sorters[rank.value]) : filtered.sort(sorters.total)
 })
 
+/**
+ * 默认视图（今天、无搜索 / 分类 / 排行）当天没有新公开的项目时，改为展示近 7 天 Star 增长最多的项目，
+ * 避免首页空白。只取 GitHub 项目（文章没有 Star），增长相同再比总 Star；只影响展示，不改发布数据。
+ */
+const FALLBACK_COUNT = 6
+const isDefaultView = computed(
+  () => startDate.value === today.value && endDate.value === today.value && !query.value && label.value === ALL_TAG && !rank.value,
+)
+const fallback = computed(() =>
+  isDefaultView.value && !visible.value.length
+    ? projects.value
+        .filter((p) => p.kind !== 'post')
+        .sort((a, b) => b.gain.week - a.gain.week || b.stars - a.stars)
+        .slice(0, FALLBACK_COUNT)
+    : [],
+)
+
 // ---------- 交互 ----------
+function showRecent() {
+  startDate.value = daysAgoStr(30)
+  endDate.value = today.value
+}
+
 function pickTag(tag: string) {
   if (tags.value.some((x) => x.enabled && x.id === tag)) label.value = tag
   else query.value = `tag:${tag}`
@@ -360,6 +382,16 @@ const year = new Date().getFullYear()
         <button type="button" class="btn btn-sm" @click="reloadProjects">{{ t('retry') }}</button>
       </div>
       <div v-else-if="projectsStatus === 'loading' && !projects.length" class="card-list is-loading" aria-busy="true" :aria-label="t('loadingProjects')" />
+      <template v-else-if="fallback.length">
+        <div class="flash flash-info home-flash" role="status">
+          <AppIcon name="info" size="sm" />
+          <span class="grow">{{ t('fallbackNote') }}</span>
+          <button type="button" class="btn btn-sm" @click="showRecent">{{ t('fallbackRecent') }}</button>
+        </div>
+        <section class="card-list">
+          <ProjectCard v-for="(p, i) in fallback" :key="p.id" :project="p" :index="i" rank="week" @pick-tag="pickTag" />
+        </section>
+      </template>
       <div v-else-if="!visible.length" class="empty-state">
         <div class="empty-icon"><AppIcon name="inbox" /></div>
         <p class="empty-title">{{ t('emptyTitle') }}</p>
