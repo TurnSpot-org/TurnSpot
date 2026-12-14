@@ -1,5 +1,8 @@
+import { ApiError, api } from './api'
+
 /**
- * GitHub 公开 REST API（未认证，每 IP 每小时 60 次）。
+ * 优先由浏览器直连 GitHub 公开 REST API（未认证，每 IP 每小时 60 次）；
+ * 被限流或连不上时（常见于共享出口 IP 的 VPN）改走后端 /api/github（应用凭据，额度与 IP 无关）。
  * 结果在 sessionStorage 中缓存 10 分钟，避免重复输入消耗配额。
  */
 
@@ -92,10 +95,57 @@ interface ApiRepo {
   owner: { login: string; type: string; avatar_url: string }
 }
 
+/** 直连被限流后，到重置时间前不再直连，直接走后端 */
+const LIMITED_KEY = 'ts:gh:limited-until'
+
+function directLimited(): boolean {
+  try {
+    return Date.now() < Number(sessionStorage.getItem(LIMITED_KEY) ?? 0)
+  } catch {
+    return false
+  }
+}
+
+function markDirectLimited(resetAt: Date | null) {
+  try {
+    sessionStorage.setItem(LIMITED_KEY, String(resetAt?.getTime() ?? Date.now() + 10 * 60_000))
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function fetchRepo(ref: RepoRef, signal?: AbortSignal): Promise<RepoInfo | RepoError> {
   const cached = readCache(ref)
   if (cached) return cached
 
+  const direct = directLimited() ? null : await fetchDirect(ref, signal)
+  if (direct && !isRepoError(direct)) {
+    writeCache(ref, direct)
+    return direct
+  }
+  if (direct?.code === 'rate-limit') markDirectLimited(direct.resetAt)
+  if (direct && direct.code !== 'rate-limit' && direct.code !== 'network') return direct
+
+  const viaServer = await fetchViaServer(ref)
+  signal?.throwIfAborted()
+  if (!isRepoError(viaServer)) writeCache(ref, viaServer)
+  // 后端不可用（如未登录）时，保留直连的错误原因
+  else if (viaServer.code === 'network' && direct) return direct
+  return viaServer
+}
+
+async function fetchViaServer(ref: RepoRef): Promise<RepoInfo | RepoError> {
+  try {
+    const { repo } = await api<{ repo: RepoInfo }>('GET', `/api/github/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`)
+    return repo
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'repo_not_found') return { code: 'not-found' }
+    if (e instanceof ApiError && e.code === 'rate_limited') return { code: 'rate-limit', resetAt: null }
+    return { code: 'network' }
+  }
+}
+
+async function fetchDirect(ref: RepoRef, signal?: AbortSignal): Promise<RepoInfo | RepoError> {
   let res: Response
   try {
     res = await fetch(`https://api.github.com/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`, {
@@ -130,7 +180,6 @@ export async function fetchRepo(ref: RepoRef, signal?: AbortSignal): Promise<Rep
     archived: d.archived,
     fork: d.fork,
   }
-  writeCache(ref, info)
   return info
 }
 
